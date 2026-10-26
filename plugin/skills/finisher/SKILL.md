@@ -1,0 +1,33 @@
+---
+name: finisher
+description: Cắt ghép, dựng rough cut và xuất bản cuối 4K cho vlog bằng ffmpeg theo Edit/edl.json (VlogKit). Dùng khi cần cắt clip, nối, chuyển cảnh, overlay animation, mix audio, làm proxy, xuất video hoặc kiểm tra file xuất.
+---
+
+# Finisher (ffmpeg)
+
+Đọc encoder từ `CLAUDE.md` của project hoặc `$env:VLOGKIT_HOME\config.json` (`encoder`, `encoderArgs`). Encoder do `vlog doctor` chọn theo phần cứng, thứ tự ưu tiên: NVENC → QSV → AMF → libx265.
+
+## Nguyên tắc
+- Không ghi đè footage gốc. File trung gian để trong `Edit/`, bản cuối để trong `Export/`.
+- Dựng nháp ở **proxy 1080p** cho nhanh (`scale=-2:1080`, `-c:v libx264 -crf 23 -preset veryfast`). Chỉ render 4K khi người dùng đã duyệt bản nháp.
+- Cắt chính xác từng frame: re-encode, dùng `trim`/`atrim` + `setpts=PTS-STARTPTS` trong `filter_complex`. Tránh `-c copy` khi điểm cắt không trùng keyframe.
+- Footage nhiều fps khác nhau (59.94, 30, 24) thì conform về fps của timeline bằng `fps=`, và scale + pad về 3840×2160 (`scale=3840:2160:force_original_aspect_ratio=decrease,pad=3840:2160:(ow-iw)/2:(oh-ih)/2`).
+- Footage 10-bit: giữ `p010le` / `yuv420p10le` tới bản cuối.
+- Với QSV: decode bằng `-hwaccel qsv -hwaccel_output_format qsv` chỉ khi không có filter CPU. Có filter thì decode bằng CPU, filter xong mới encode bằng `hevc_qsv`.
+
+## Mẫu lệnh
+- **Nối clip theo EDL.** Một `filter_complex` cho mỗi đoạn:
+  `[0:v]trim=74.8:79.1,setpts=PTS-STARTPTS,fps=60000/1001,scale=...[v0]; [0:a]atrim=74.8:79.1,asetpts=PTS-STARTPTS[a0]; ... [v0][a0][v1][a1]concat=n=N:v=1:a=1[v][a]`
+- **Overlay animation có alpha** (ProRes 4444 từ HyperFrames):
+  `[base][ov]overlay=enable='between(t,AT,AT+DUR)':eof_action=pass`. Đặt `setpts=PTS-STARTPTS+AT/TB` cho overlay.
+- **Ducking nhạc dưới lời thoại:**
+  `[music][dialog]sidechaincompress=threshold=0.05:ratio=8:attack=20:release=400[duck]; [dialog][duck]amix=inputs=2:normalize=0`
+- **Xuất bản cuối:**
+  `<encoderArgs> -pix_fmt p010le -c:a aac -b:a 320k -ar 48000 -af loudnorm=I=-14:TP=-1:LRA=11 -movflags +faststart`
+- **Contact sheet để xem nhanh một clip:**
+  `ffmpeg -i clip -vf "fps=1/5,scale=480:-1,tile=6x4" -frames:v 1 Edit/_sheets/clip.jpg`
+
+## Kiểm tra trước khi giao
+- `ffprobe` bản xuất: độ phân giải, fps, thời lượng có khớp EDL không.
+- Đo loudness: `ffmpeg -i out.mp4 -af ebur128=peak=true -f null -`.
+- Trích vài frame ở các điểm cắt và overlay rồi xem bằng mắt.

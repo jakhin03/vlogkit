@@ -1,0 +1,5 @@
+{
+  "name": "vlogkit",
+  "description": "Pipeline dựng vlog 7 role chạy local: director điều phối transcriber (Parakeet tiếng Việt), animator (HyperFrames), sound designer (AudioLDM2/Stable Audio), B-roll researcher (Claude in Chrome) và finisher (ffmpeg).",
+  "version": "0.1.0"
+}

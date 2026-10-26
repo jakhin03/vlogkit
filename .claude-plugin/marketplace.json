@@ -1,0 +1,12 @@
+{
+  "name": "vlogkit",
+  "owner": { "name": "VlogKit" },
+  "description": "Pipeline dựng vlog 7 role chạy local: transcriber tiếng Việt, animator (HyperFrames), sound designer, finisher (ffmpeg), B-roll researcher, director.",
+  "plugins": [
+    {
+      "name": "vlogkit",
+      "source": "./plugin",
+      "description": "Skills + subagents cho từng role dựng vlog, làm việc qua hợp đồng chung Edit/edl.json."
+    }
+  ]
+}
