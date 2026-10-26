@@ -9,8 +9,11 @@
     vlog motion [preview|render]    Mở preview / render 4K project HyperFrames của project hiện tại
     vlog update                     git pull + chạy lại install.ps1
 #>
-param([Parameter(Position = 0)] [string]$Command = "help", [Parameter(ValueFromRemainingArguments = $true)] $Rest)
-$ErrorActionPreference = "Stop"
+# Không dùng param(): PowerShell sẽ nuốt các cờ kiểu --out/--force thay vì chuyển cho script Python
+$Command = if ($args.Count) { [string]$args[0] } else { "help" }
+$Rest = if ($args.Count -gt 1) { @($args[1..($args.Count - 1)]) } else { @() }
+# "Continue": PS 5.1 coi stderr của chương trình ngoài (ffmpeg, pip) là lỗi chết nếu để "Stop"
+$ErrorActionPreference = "Continue"
 $Kit = Split-Path $PSScriptRoot -Parent
 $ConfigFile = Join-Path $Kit "config.json"
 $env:PYTHONIOENCODING = "utf-8"
@@ -90,6 +93,8 @@ function Invoke-New([string]$Path, [string]$Name) {
     if (-not (Test-Path (Join-Path $motion "index.html"))) {
         New-Item -ItemType Directory -Force (Join-Path $Kit "motion") | Out-Null
         Push-Location (Join-Path $Kit "motion")
+        # Skill HyperFrames đã có qua plugin hyperframes@hyperframes, không cho init chép thêm bản trùng
+        $env:HYPERFRAMES_SKIP_SKILLS = "1"
         try { hyperframes init $slug --example blank --resolution landscape-4k --non-interactive | Out-Null } finally { Pop-Location }
     }
     [ordered]@{ name = $Name; slug = $slug; motion = $motion; created = (Get-Date).ToString("s") } |

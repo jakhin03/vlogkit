@@ -50,6 +50,8 @@ function Has($cmd) { [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
 function Invoke-Native {
     # Chạy lệnh ngoài, dừng cài đặt nếu lỗi
     param([string]$Exe, [string[]]$Arguments)
+    # PS 5.1 biến stderr của chương trình ngoài (progress bar, warning) thành lỗi khi bị redirect: chỉ tin exit code
+    $ErrorActionPreference = "Continue"
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Lệnh thất bại ($LASTEXITCODE): $Exe $($Arguments -join ' ')" }
 }
@@ -136,7 +138,8 @@ if (-not $SkipModels) {
     if (-not $SkipSfx) {
         Step "Tải sẵn AudioLDM2 vào cache Hugging Face (~3 GB)"
         $sfxPy = Join-Path $Kit "venvs\sfx\Scripts\python.exe"
-        Invoke-Native $sfxPy @("-c", "from huggingface_hub import snapshot_download as s; s('cvssp/audioldm2')")
+        # DiffusionPipeline.download chỉ tải đúng file pipeline cần (snapshot_download kéo cả bản trùng .bin)
+        Invoke-Native $sfxPy @("-c", "from diffusers import DiffusionPipeline as P; P.download('cvssp/audioldm2')")
         Ok "cvssp/audioldm2"
     }
 }
