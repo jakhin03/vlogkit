@@ -7,6 +7,14 @@ description: Cắt ghép, dựng rough cut và xuất bản cuối 4K cho vlog b
 
 Đọc encoder từ `CLAUDE.md` của project hoặc `$env:VLOGKIT_HOME\config.json` (`encoder`, `encoderArgs`). Encoder do `vlog doctor` chọn theo phần cứng, thứ tự ưu tiên: NVENC → QSV → AMF → libx265.
 
+## Công cụ chính: `vlog render`
+- `vlog render`: dựng proxy 1080p từ `Edit/edl.json` → `Edit/rough_cut.mp4`.
+- `vlog render --final`: 4K bằng encoder trong config → `Export/<slug>_4K.mp4`.
+- `vlog render --vertical`: bản Shorts 9:16, dùng `Edit/edl_shorts.json` nếu có. Mỗi mục có thể đặt `crop_x` (0–1) để chọn vị trí khung crop.
+- Mỗi đoạn được cache trong `Edit/.cache/<profile>/`. Sửa EDL thì chỉ đoạn đổi được render lại, còn overlay và audio mix chạy lại ở pass cuối.
+- Mẹo: viết EDL bằng một script nhỏ (`Edit/build_edl.py`), neo nhạc và overlay theo `id` đoạn để chúng tự dời khi sửa dựng.
+- Hạn chế hiện tại: loudnorm chạy một lượt nên thường ra khoảng -16 LUFS thay vì -14. `audio_lead`/`audio_tail` (J/L-cut) chưa được renderer xử lý; tạm làm J-cut bằng mục `audio` kind `dialog` lấy từ file gốc.
+
 ## Nguyên tắc
 - Không ghi đè footage gốc. File trung gian để trong `Edit/`, bản cuối để trong `Export/`.
 - Dựng nháp ở **proxy 1080p** cho nhanh (`scale=-2:1080`, `-c:v libx264 -crf 23 -preset veryfast`). Chỉ render 4K khi người dùng đã duyệt bản nháp.

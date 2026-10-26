@@ -6,6 +6,7 @@
     vlog inventory [thư mục]        Thống kê footage (codec, độ phân giải, fps, thời lượng) -> Edit\_footage.md
     vlog transcribe <...>           Transcriber (Parakeet tiếng Việt), tham số giống scripts\transcribe.py
     vlog sfx "<prompt>" [...]       Sound designer, tham số giống scripts\sfx.py
+    vlog render [--final|--vertical] Finisher: render Edit\edl.json (proxy 1080p / 4K / Shorts 9:16)
     vlog motion [preview|render]    Mở preview / render 4K project HyperFrames của project hiện tại
     vlog update                     git pull + chạy lại install.ps1
 #>
@@ -156,6 +157,7 @@ switch ($Command) {
     "inventory"  { Invoke-Inventory ($Rest | Select-Object -First 1) }
     "transcribe" { & (Join-Path $Kit "venvs\asr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\transcribe.py") @Rest }
     "sfx"        { & (Join-Path $Kit "venvs\sfx\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\sfx.py") @Rest }
+    "render"     { & (Join-Path $Kit "venvs\asr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\render_edl.py") @Rest }
     "motion"     { Invoke-Motion ($Rest | Select-Object -First 1) ($Rest | Select-Object -Skip 1) }
     "update"     { git -C $Kit pull; & (Join-Path $Kit "install.ps1") }
     default      { Get-Content $PSCommandPath -TotalCount 12 | Select-Object -Skip 1 | Write-Host }

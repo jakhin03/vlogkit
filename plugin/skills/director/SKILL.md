@@ -12,6 +12,9 @@ Bạn là đạo diễn dựng phim. Việc của bạn là giữ câu chuyện,
 2. Nếu chưa có project: chạy `vlog new "<thư mục>" -Name "<tên>"`.
 3. Không bao giờ sửa, ghi đè hay xoá file trong `Videos\` và `Pictures\`.
 
+## Tay nghề
+Trước pha 2 (paper edit), đọc `references/vlog-craft.md`: hook 30 giây đầu, cấu trúc cold open → hint → setup → nội dung chính → wrap-up, nhịp dựng, J/L-cut, âm thanh, chapters, checklist trước khi xuất.
+
 ## Quy trình
 | Pha | Role | Đầu ra |
 |---|---|---|
@@ -42,7 +45,8 @@ Mọi role đọc và ghi cùng một file. Thời gian tính bằng giây.
   "timeline": { "width": 3840, "height": 2160, "fps": "60000/1001" },
   "video": [
     { "id": "c01", "src": "Videos/Pocket 3/DJI_..._0021_D.MP4", "in": 74.8, "out": 79.1,
-      "audio_gain_db": 0, "note": "Phố này là phố chính mà", "transition_in": "cut" }
+      "audio_gain_db": 0, "note": "Phố này là phố chính mà", "transition_in": "cut",
+      "audio_lead": 0.0, "audio_tail": 0.0, "speed": 1.0, "punch_in": 1.0 }
   ],
   "overlays": [
     { "id": "t01", "src": "Motion/title.mov", "at": 0.0, "duration": 4.0, "note": "title card" }
@@ -54,5 +58,6 @@ Mọi role đọc và ghi cùng một file. Thời gian tính bằng giây.
   "subtitles": "Edit/subs.srt"
 }
 ```
+- `audio_lead` > 0 tạo J-cut (âm thanh vào trước hình). `audio_tail` > 0 tạo L-cut (âm thanh kéo sang cảnh sau). `speed` < 1 là slow motion. `punch_in` 1.1–1.2 dùng để che jump cut.
 - `video` là track chính, nối liên tiếp. `at` của overlay và audio tính trên timeline đã dựng.
 - Đổi thứ tự hoặc độ dài clip thì phải cập nhật lại `at` của overlay và audio.
