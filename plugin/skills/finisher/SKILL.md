@@ -14,7 +14,12 @@ description: Cắt ghép, dựng rough cut và xuất bản cuối 4K cho vlog b
 - Ảnh tĩnh (jpg/png/**heic**) đặt thẳng vào `video`: `{"src": "Videos/…/IMG_5100.HEIC", "in": 0, "out": 1.5, "kenburns": 1.06}`. Renderer tự chuyển HEIC sang PNG, đặt ảnh dọc giữa nền mờ, zoom chậm. Hợp với chuỗi ảnh nhanh 0.4–0.8 s/ảnh + tiếng chụp ảnh.
 - Mỗi đoạn được cache trong `Edit/.cache/<profile>/`. Sửa EDL thì chỉ đoạn đổi được render lại, còn overlay và audio mix chạy lại ở pass cuối.
 - Mẹo: viết EDL bằng một script nhỏ (`Edit/build_edl.py`), neo nhạc và overlay theo `id` đoạn để chúng tự dời khi sửa dựng.
-- Hạn chế hiện tại: loudnorm chạy một lượt nên thường ra khoảng -16 LUFS thay vì -14. `audio_lead`/`audio_tail` (J/L-cut) chưa được renderer xử lý; tạm làm J-cut bằng mục `audio` kind `dialog` lấy từ file gốc.
+- Hạn chế hiện tại: loudnorm chạy một lượt nên thường ra khoảng -16 LUFS thay vì -14.
+- Trường nâng cao (chi tiết trong docstring `scripts/render_edl.py`):
+  - `covers` (top-level): `{id, src, in, out, at, speed?, grade?, punch_in?, stabilize?, audio_gain_db? (mặc định -90 = câm), transition_in/out? ("fade" = hoà alpha 0.25 s)}`. Lớp: main < covers < overlays < subs.
+  - `audio_lead` / `audio_tail` (giây) trên `video`: J/L-cut, lấy thêm audio từ file nguồn, crossfade 0.15 s, tiếng đoạn kia bị ép ~-18 dB trong khoảng chồng. Không đổi thời lượng hình.
+  - `xfade` (0.2–1.0 s) + `xfade_type` (`fade` mặc định, `fadeblack`, `wipeleft`, `slideleft`, `smoothleft`, `circleopen`): hoà với đoạn trước trong s giây đầu, KHÔNG đổi tổng thời lượng (`at` tính như cắt thẳng). Nền hoà = footage chạy tiếp sau `out` của đoạn trước (cần đủ footage), thiếu thì giữ frame cuối.
+  - `stabilize` (0–1) trên `video` và `covers`: vidstab hai lượt (trf cache ở `Edit/.cache/stab/`), tự zoom không lộ viền; không có libvidstab thì fallback `deshake` kèm cảnh báo. Final 4K phải detect lại ở 4K nên chậm hơn proxy.
 
 ## Nguyên tắc
 - Không ghi đè footage gốc. File trung gian để trong `Edit/`, bản cuối để trong `Export/`.

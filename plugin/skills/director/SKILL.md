@@ -65,7 +65,12 @@ Nên sinh EDL bằng `Edit/build_edl.py` (danh sách CUTS dễ đọc, neo nhạ
     { "id": "c01", "src": "Videos/Pocket 3/DJI_..._0021_D.MP4", "in": 74.8, "out": 79.1,
       "note": "Phố này là phố chính mà", "audio_gain_db": 0, "speed": 1.0, "punch_in": 1.0,
       "freeze": 0, "grade": "...", "transition_in": "fade", "transition_out": "fade",
+      "stabilize": 0.8, "audio_lead": 0.8, "audio_tail": 0.5, "xfade": 0.5, "xfade_type": "fade",
       "subs": true, "subs_text": "câu phụ đề tự viết (tuỳ chọn)", "crop_x": 0.5 }
+  ],
+  "covers": [
+    { "id": "cv01", "src": "Videos/…", "in": 7.0, "out": 11.0, "at": 12.0, "speed": 1.0, "punch_in": 1.0,
+      "stabilize": 0.5, "grade": "...", "audio_gain_db": -90, "transition_in": "fade", "transition_out": "fade" }
   ],
   "overlays": [
     { "id": "t01", "src": "Motion/title.mov", "at": 0.0, "duration": 4.0, "note": "title card", "vertical": false }
@@ -80,5 +85,8 @@ Nên sinh EDL bằng `Edit/build_edl.py` (danh sách CUTS dễ đọc, neo nhạ
 ```
 - `video` là track chính, nối liên tiếp. Thời lượng mỗi đoạn = (out − in) / speed + freeze.
 - `at` của overlay và audio tính trên timeline đã dựng. Neo theo đoạn trong `build_edl.py` để tự cập nhật khi đổi thứ tự.
-- J-cut / L-cut: dùng mục `audio` kind `dialog` lấy âm thanh từ file gốc, đặt sớm hoặc muộn hơn hình. Renderer chưa xử lý `audio_lead`/`audio_tail`.
+- J-cut / L-cut: `audio_lead` (giây, audio đoạn này bắt đầu sớm, đè lên cuối đoạn trước) và `audio_tail` (audio kéo dài sang đầu đoạn sau). Không đổi thời lượng hình, renderer lấy thêm audio từ file nguồn và crossfade 0.15 s.
+- `xfade` (0.2–1.0 s) + `xfade_type` (`fade`, `fadeblack`, `wipeleft`, `slideleft`, `smoothleft`, `circleopen`): hoà hình và tiếng với đoạn trước trong s giây đầu của đoạn. **Không đổi tổng thời lượng**: `at` vẫn = tổng thời lượng các đoạn trước, tính như cắt thẳng. Đoạn trước chạy tiếp (footage sau `out`) làm nền trong lúc hoà, nên cần chừa vài giây footage sau điểm out; nếu không có thì giữ frame cuối.
+- `stabilize` (0–1, trên `video` và `covers`): chống rung vidstab hai lượt, tự zoom để không lộ viền. Tốn thêm khoảng 1 lần thời gian render cho đoạn đó (cache theo src+in+out).
+- `covers`: B-roll phủ hình lên track chính, tiếng track chính vẫn chạy (che jump cut, phủ hình đẹp lên đoạn thoại, L/J cut hình). `at` tính trên timeline cuối. `audio_gain_db` mặc định -90 (câm); đặt > -60 để nghe tiếng cover. `transition_in/out: "fade"` hoà alpha 0.25 s. Thứ tự lớp: video < covers < overlays < phụ đề.
 - `freeze`: dừng hình cuối đoạn, kèm overlay chữ hoặc SFX (comedy). `grade`: filter ffmpeg chỉnh màu.
