@@ -45,6 +45,8 @@ claude                                               # rồi gõ /vlogkit:direct
 | `vlog doctor` | Kiểm tra máy, chọn encoder tốt nhất, ghi `config.json` |
 | `vlog transcribe2 Videos` | Transcript PhoWhisper (chính xác hơn), glossary ở `Edit\glossary.txt` |
 | `vlog render [--subs] [--final] [--vertical]` | Dựng từ `Edit\edl.json`: proxy 1080p / 4K / Shorts 9:16 |
+| `vlog export` | Gói dự án FCPXML 1.9 (V1 + covers + overlay alpha + audio) → `Export
+le\`, import vào DaVinci Resolve/Final Cut |
 | `vlog subs` | Phụ đề theo timeline → `Edit\subs.srt` (sửa bằng Subtitle Edit) |
 | `vlog review [file]` | Kiểm tra kỹ thuật + nhịp bản dựng |
 | `vlog beats <nhạc>` | BPM, beat, điểm nhấn để cắt theo nhạc |
