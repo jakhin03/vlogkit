@@ -50,6 +50,7 @@ claude                                               # rồi gõ /vlogkit:direct
 | `vlog beats <nhạc>` | BPM, beat, điểm nhấn để cắt theo nhạc |
 | `vlog sfx "<prompt>" --n 3 --out Audio\sfx` | Tạo sound effect |
 | `vlog motion preview` / `vlog motion render` | Preview và render animation của project |
+| `vlog motion batch [jobs.json] [--force]` | Render hàng loạt overlay có biến (meme, thẻ đếm, chapter…) thành ProRes alpha 4K |
 | `vlog update` | `git pull` rồi cài lại phần thay đổi |
 
 ## Cấu trúc repo

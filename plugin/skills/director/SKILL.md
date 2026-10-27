@@ -26,6 +26,7 @@ Bạn là đạo diễn dựng phim. Việc của bạn là giữ câu chuyện,
 | `vlog beats <nhạc>` | BPM, beat, điểm nhấn, ranh giới đoạn nhạc → `<nhạc>.beats.json` |
 | `vlog sfx "<prompt>"` | Tạo SFX bằng AudioLDM2 |
 | `vlog motion preview/render` | HyperFrames của project |
+| `vlog motion batch [jobs.json]` | Render hàng loạt overlay ProRes alpha 4K theo `Edit/motion_jobs.json` |
 | `vlog render [--subs] [--final] [--vertical]` | Dựng từ EDL: proxy, 4K, Shorts |
 | `vlog subs` | Phụ đề timeline → `Edit/subs.srt` (người dùng sửa bằng Subtitle Edit) |
 | `vlog review [file]` | Contact sheet, loudness, im lặng, khung đen, cắt ngang từ, đoạn quá dài → `Edit/_review/` |

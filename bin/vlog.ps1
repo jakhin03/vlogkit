@@ -8,6 +8,7 @@
     vlog sfx "<prompt>" [...]       Sound designer, tham số giống scripts\sfx.py
     vlog render [--final|--vertical] Finisher: render Edit\edl.json (proxy 1080p / 4K / Shorts 9:16)
     vlog motion [preview|render]    Mở preview / render 4K project HyperFrames của project hiện tại
+    vlog motion batch [jobs.json] [--force]  Render hàng loạt overlay ProRes alpha 4K (mặc định Edit\motion_jobs.json)
     vlog update                     git pull + chạy lại install.ps1
 #>
 # Không dùng param(): PowerShell sẽ nuốt các cờ kiểu --out/--force thay vì chuyển cho script Python
@@ -139,13 +140,39 @@ function Invoke-Inventory([string]$Path) {
     Write-Host "$($files.Count) clip, $([math]::Round($total / 60, 1)) phút -> $out"
 }
 
+function Invoke-MotionBatch($meta, [string]$proj, [string]$jobsFile, [bool]$force, $w) {
+    # Mỗi job {comp, out, vars}: render compositions\<comp>.html với biến vars -> <project>\Motion\<out> (ProRes 4444 alpha, 4K)
+    $jobs = Get-Content $jobsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $tmp = Join-Path $env:TEMP "vlog-motion-vars.json"
+    $utf8 = New-Object Text.UTF8Encoding $false
+    $i = 0; $done = 0; $skipped = 0; $failed = @()
+    foreach ($j in $jobs) {
+        $i++
+        $out = Join-Path $proj ("Motion\" + ($j.out -replace '/', '\'))
+        if ((Test-Path $out) -and -not $force) { $skipped++; continue }
+        New-Item -ItemType Directory -Force (Split-Path $out -Parent) | Out-Null
+        $vars = if ($j.vars -and @($j.vars.PSObject.Properties).Count) { $j.vars | ConvertTo-Json -Depth 5 -Compress } else { "{}" }
+        [IO.File]::WriteAllText($tmp, $vars, $utf8)
+        Write-Host "[$i/$($jobs.Count)] $($j.comp) -> Motion\$($j.out)"
+        hyperframes render -c "compositions/$($j.comp).html" -w $w --format mov --resolution landscape-4k --quiet --variables-file $tmp -o $out
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { $failed += $j.out } else { $done++ }
+    }
+    Write-Host "Xong: $done render, $skipped bỏ qua (đã có, dùng --force để làm lại), $($failed.Count) lỗi"
+    if ($failed.Count) { $failed | ForEach-Object { Write-Host "  LỖI: $_" }; $global:LASTEXITCODE = 1 }
+}
+
 function Invoke-Motion([string]$Action = "preview", $More) {
     $proj = Find-Project; if (-not $proj) { throw "Không tìm thấy .vlogkit.json — hãy chạy lệnh trong thư mục project (hoặc vlog new trước)." }
     $meta = Get-Content (Join-Path $proj ".vlogkit.json") -Raw | ConvertFrom-Json
     $cfg = Get-Config; $w = if ($cfg) { $cfg.hyperframesWorkers } else { 1 }
+    # Đường dẫn file jobs tính theo thư mục hiện tại, trước khi chuyển sang project HyperFrames
+    $jobsArg = @($More) | Where-Object { $_ -and $_ -notlike "--*" } | Select-Object -First 1
+    $jobsFile = if ($jobsArg) { [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).Path, $jobsArg)) } else { Join-Path $proj "Edit\motion_jobs.json" }
     Push-Location $meta.motion
     try {
-        if ($Action -eq "render") {
+        if ($Action -eq "batch") {
+            Invoke-MotionBatch $meta $proj $jobsFile (@($More) -contains "--force") $w
+        } elseif ($Action -eq "render") {
             $out = Join-Path $proj ("Motion\" + $meta.slug + "_" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".mp4")
             hyperframes render -w $w -q delivery -o $out @More
         } else { hyperframes $Action @More }
