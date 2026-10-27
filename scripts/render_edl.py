@@ -16,6 +16,9 @@ Mục `video` cũng có thể là ảnh (jpg/png/heic): đặt "in": 0, "out": <
       ngang trái→phải / phải→trái suốt (out - in) giây, ease in-out (smoothstep), toạ độ sub-pixel (dựng ở 4x/2x rồi thu nhỏ).
       "fit" (mặc định, kể cả ảnh rộng không ghi pan) = vừa chiều rộng trên nền mờ như ảnh dọc. Ảnh không rộng hơn khung
       thì "lr"/"rl" tự về "fit" kèm cảnh báo. pan và kenburns không dùng cùng lúc (pan thắng).
+  "fill": "blur"|"pad" (video và covers): nguồn không vừa khung 16:9 thì phần thừa là nền chính khung hình phóng to làm mờ,
+      tối nhẹ ("blur", như ảnh dọc) hay viền đen ("pad"). Mặc định: tự "blur" khi nguồn dọc (rộng/cao < 1, đã tính
+      rotation), ngoài ra "pad" như cũ nên cache nguồn ngang không đổi. Bản dọc 9:16 và đoạn có stabilize luôn dùng pad.
   "music_duck_db": số dB <= 0 (video): trong đoạn này nhạc nền (audio có duck_under_dialog) bị ép xuống đúng mức đó
       (ramp 0.25 s ngoài hai đầu đoạn; -90 ≈ tắt hẳn). Dùng cho đoạn có nhạc/lời hát THẬT trong xe cần nghe, hoặc để nhạc nền
       không đè lên nhạc gốc. Đoạn kề nhau gộp lại. Không đổi tiếng gốc (muốn hạ tiếng gốc dùng audio_gain_db).
@@ -107,6 +110,32 @@ def source_info(path):
     fps = float(num) / float(den or 1) if float(den or 1) else 30.0
     return (float(info["format"].get("duration", 0)), any(s["codec_type"] == "audio" for s in info["streams"]),
             fps or 30.0)
+
+
+@lru_cache(maxsize=None)
+def source_aspect(path):
+    """Tỉ lệ rộng/cao của khung hình sau khi xoay (iPhone dọc hay lưu 1920x1080 + rotation 90)."""
+    vs = next((s for s in probe(path)["streams"] if s["codec_type"] == "video"), {})
+    w, h = int(vs.get("width", 16)), int(vs.get("height", 9))
+    rot = 0
+    for sd in vs.get("side_data_list", []) or []:
+        if "rotation" in sd:
+            rot = int(float(sd["rotation"]))
+    rot = rot or int(float((vs.get("tags") or {}).get("rotate", 0)))
+    if abs(rot) % 180 == 90:
+        w, h = h, w
+    return w / h
+
+
+def blur_fill_filter(W, H, tag="bf"):
+    """Nền = chính khung hình phóng to lấp đầy rồi làm mờ + tối nhẹ, hình gốc vừa khung đặt giữa. Một phần tử filter
+    (có nhãn), dùng được trong chuỗi -vf hay filter_complex. Làm mờ ở 1/4 độ phân giải cho nhanh."""
+    bw, bh = max(W // 4, 2) // 2 * 2, max(H // 4, 2) // 2 * 2
+    return (f"split=2[{tag}a][{tag}b];"
+            f"[{tag}a]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},boxblur=10:2,"
+            f"eq=brightness=-0.08,scale={W}:{H}:flags=bicubic,setsar=1[{tag}bg];"
+            f"[{tag}b]scale={W}:{H}:force_original_aspect_ratio=decrease[{tag}fg];"
+            f"[{tag}bg][{tag}fg]overlay=(W-w)/2:(H-h)/2")
 
 
 def final_encoder():
@@ -279,11 +308,20 @@ def render_segment(proj, seg, prof, cache, grade_default="", xf=None, open_in=Fa
     freeze = float(seg.get("freeze", 0))    # giây dừng hình ở cuối đoạn (để chèn chữ/meme)
     grade = seg.get("grade", grade_default)  # chuỗi filter ffmpeg chỉnh màu, "" = không chỉnh
     stab = max(0.0, min(float(seg.get("stabilize", 0)), 1.0))
+    # fill: "blur" = nền mờ thay vì pad đen; mặc định tự bật cho nguồn dọc (tỉ lệ < 1). Bản dọc 9:16 và stabilize không dùng.
+    fill = seg.get("fill") or ("blur" if source_aspect(src) < 1.0 else "")
+    if fill not in ("", "blur", "pad"):
+        print(f"CẢNH BÁO: fill '{fill}' không hợp lệ ở {seg.get('id', '')}, bỏ qua.", file=sys.stderr)
+        fill = ""
+    if prof == "vertical" or stab > 0 or fill == "pad":
+        fill = ""
     key_l = [str(src), seg["in"], seg["out"], speed, punch, gain, fade, crop_x, freeze, grade, prof,
              src.stat().st_mtime]
     extra = {}  # trường mới chỉ vào khóa khi dùng -> cache của EDL cũ giữ nguyên
     if punch_x != 0.5 or punch_y != 0.5:
         extra["punch_xy"] = [punch_x, punch_y]
+    if fill == "blur":  # chỉ vào khoá khi dùng -> cache nguồn ngang giữ nguyên
+        extra["fill"] = "blur"
     if stab > 0:
         extra["stab"] = [stab, stab_method()]
     if xf:
@@ -317,6 +355,8 @@ def render_segment(proj, seg, prof, cache, grade_default="", xf=None, open_in=Fa
     elif prof == "vertical":
         # Crop 9:16 từ khung ngang theo crop_x, rồi scale
         vf = [f"crop=ih*9/16:ih:(iw-ih*9/16)*{crop_x}:0"]
+    elif fill == "blur":
+        vf = [blur_fill_filter(W, H)]
     else:
         vf = pad
     if punch > 1.0:
