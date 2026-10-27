@@ -226,7 +226,8 @@ def main():
         if a.get("fade_in"):
             chain += f",afade=t=in:st=0:d={a['fade_in']}"
         if a.get("fade_out") and a.get("duration") is not None:
-            chain += f",afade=t=out:st={float(a['duration']) - float(a['fade_out'])}:d={a['fade_out']}"
+            fo = min(float(a["fade_out"]), float(a["duration"]))  # đoạn ngắn hơn fade: afade không nhận st âm
+            chain += f",afade=t=out:st={float(a['duration']) - fo:.3f}:d={fo:.3f}"
         chain += f",volume={float(a.get('gain_db', 0))}dB,adelay={at_ms}|{at_ms}[a{n}]"
         fc.append(chain)
         (music if a.get("duck_under_dialog") else sfx).append(f"[a{n}]")
