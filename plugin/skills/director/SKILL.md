@@ -63,13 +63,13 @@ Nên sinh EDL bằng `Edit/build_edl.py` (danh sách CUTS dễ đọc, neo nhạ
   "timeline": { "width": 3840, "height": 2160, "fps": "30000/1001", "grade": "eq=contrast=1.04:saturation=1.1" },
   "video": [
     { "id": "c01", "src": "Videos/Pocket 3/DJI_..._0021_D.MP4", "in": 74.8, "out": 79.1,
-      "note": "Phố này là phố chính mà", "audio_gain_db": 0, "speed": 1.0, "punch_in": 1.0,
+      "note": "Phố này là phố chính mà", "audio_gain_db": 0, "speed": 1.0, "punch_in": 1.0, "punch_x": 0.5, "punch_y": 0.5,
       "freeze": 0, "grade": "...", "transition_in": "fade", "transition_out": "fade",
       "stabilize": 0.8, "audio_lead": 0.8, "audio_tail": 0.5, "xfade": 0.5, "xfade_type": "fade",
       "subs": true, "subs_text": "câu phụ đề tự viết (tuỳ chọn)", "crop_x": 0.5 }
   ],
   "covers": [
-    { "id": "cv01", "src": "Videos/…", "in": 7.0, "out": 11.0, "at": 12.0, "speed": 1.0, "punch_in": 1.0,
+    { "id": "cv01", "src": "Videos/…", "in": 7.0, "out": 11.0, "at": 12.0, "speed": 1.0, "punch_in": 1.0, "punch_x": 0.5, "punch_y": 0.5,
       "stabilize": 0.5, "grade": "...", "audio_gain_db": -90, "transition_in": "fade", "transition_out": "fade" }
   ],
   "overlays": [

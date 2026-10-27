@@ -9,9 +9,13 @@ Dùng (qua CLI của VlogKit, chạy trong thư mục project):
 
 Trường hỗ trợ trên mục `video`: in, out, speed, punch_in (1.1–1.3 = zoom che jump cut / nhấn mạnh),
 freeze (giây dừng hình cuối đoạn, để chèn chữ/meme), grade (filter ffmpeg chỉnh màu, ghi đè `timeline.grade`),
-audio_gain_db, transition_in/out ("fade"), crop_x (bản dọc), và 4 trường nâng cao bên dưới.
+audio_gain_db, transition_in/out ("fade"), crop_x (bản dọc), punch_x/punch_y, và 4 trường nâng cao bên dưới.
 Mục `video` cũng có thể là ảnh (jpg/png/heic): đặt "in": 0, "out": <số giây hiển thị>, tuỳ chọn "kenburns"
 (mức zoom cuối, mặc định 1.06). Ảnh dọc được đặt giữa trên nền chính nó làm mờ.
+
+  "punch_x", "punch_y": 0–1, mặc định 0.5 (video và covers) chọn tâm vùng crop của punch_in:
+      0 = sát trái/trên, 1 = sát phải/dưới; x = (iw - iw/punch_in) * punch_x, y = (ih - ih/punch_in) * punch_y.
+      Chỉ có tác dụng khi punch_in > 1. Bản dọc: áp sau khi crop 9:16 theo crop_x. Chỉ vào khoá cache khi khác 0.5.
 
 Trường nâng cao (EDL cũ không có các trường này vẫn render y như cũ, cache cũ vẫn dùng được):
 
@@ -227,6 +231,8 @@ def render_segment(proj, seg, prof, cache, grade_default="", xf=None, open_in=Fa
     punch = float(seg.get("punch_in", 1.0))
     gain = float(seg.get("audio_gain_db", 0))
     fade = seg.get("transition_in") == "fade", seg.get("transition_out") == "fade"
+    punch_x = float(seg.get("punch_x", 0.5))  # tâm vùng crop của punch_in (0 = trái/trên, 1 = phải/dưới)
+    punch_y = float(seg.get("punch_y", 0.5))
     crop_x = float(seg.get("crop_x", 0.5))  # vị trí khung crop ngang khi làm bản dọc (0 = trái, 1 = phải)
     freeze = float(seg.get("freeze", 0))    # giây dừng hình ở cuối đoạn (để chèn chữ/meme)
     grade = seg.get("grade", grade_default)  # chuỗi filter ffmpeg chỉnh màu, "" = không chỉnh
@@ -234,6 +240,8 @@ def render_segment(proj, seg, prof, cache, grade_default="", xf=None, open_in=Fa
     key_l = [str(src), seg["in"], seg["out"], speed, punch, gain, fade, crop_x, freeze, grade, prof,
              src.stat().st_mtime]
     extra = {}  # trường mới chỉ vào khóa khi dùng -> cache của EDL cũ giữ nguyên
+    if punch_x != 0.5 or punch_y != 0.5:
+        extra["punch_xy"] = [punch_x, punch_y]
     if stab > 0:
         extra["stab"] = [stab, stab_method()]
     if xf:
@@ -270,7 +278,7 @@ def render_segment(proj, seg, prof, cache, grade_default="", xf=None, open_in=Fa
     else:
         vf = pad
     if punch > 1.0:
-        vf.append(f"crop=iw/{punch}:ih/{punch}")
+        vf.append(f"crop=iw/{punch}:ih/{punch}:(iw-iw/{punch})*{punch_x}:(ih-ih/{punch})*{punch_y}")
     vf += [f"scale={W}:{H}:flags=lanczos", "setsar=1"]
     if grade:
         vf.append(grade)

@@ -16,6 +16,7 @@ description: Cắt ghép, dựng rough cut và xuất bản cuối 4K cho vlog b
 - Mẹo: viết EDL bằng một script nhỏ (`Edit/build_edl.py`), neo nhạc và overlay theo `id` đoạn để chúng tự dời khi sửa dựng.
 - Hạn chế hiện tại: loudnorm chạy một lượt nên thường ra khoảng -16 LUFS thay vì -14.
 - Trường nâng cao (chi tiết trong docstring `scripts/render_edl.py`):
+  - `punch_x` / `punch_y` (0–1, mặc định 0.5, trên `video` và `covers`): tâm vùng crop của `punch_in` (0 = sát trái/trên, 1 = sát phải/dưới). Ví dụ `"punch_in": 1.5, "punch_x": 0.67, "punch_y": 0.6`.
   - `covers` (top-level): `{id, src, in, out, at, speed?, grade?, punch_in?, stabilize?, audio_gain_db? (mặc định -90 = câm), transition_in/out? ("fade" = hoà alpha 0.25 s)}`. Lớp: main < covers < overlays < subs.
   - `audio_lead` / `audio_tail` (giây) trên `video`: J/L-cut, lấy thêm audio từ file nguồn, crossfade 0.15 s, tiếng đoạn kia bị ép ~-18 dB trong khoảng chồng. Không đổi thời lượng hình.
   - `xfade` (0.2–1.0 s) + `xfade_type` (`fade` mặc định, `fadeblack`, `wipeleft`, `slideleft`, `smoothleft`, `circleopen`): hoà với đoạn trước trong s giây đầu, KHÔNG đổi tổng thời lượng (`at` tính như cắt thẳng). Nền hoà = footage chạy tiếp sau `out` của đoạn trước (cần đủ footage), thiếu thì giữ frame cuối.
