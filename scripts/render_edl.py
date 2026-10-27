@@ -11,7 +11,14 @@ Trường hỗ trợ trên mục `video`: in, out, speed, punch_in (1.1–1.3 = 
 freeze (giây dừng hình cuối đoạn, để chèn chữ/meme), grade (filter ffmpeg chỉnh màu, ghi đè `timeline.grade`),
 audio_gain_db, transition_in/out ("fade"), crop_x (bản dọc), punch_x/punch_y, và 4 trường nâng cao bên dưới.
 Mục `video` cũng có thể là ảnh (jpg/png/heic): đặt "in": 0, "out": <số giây hiển thị>, tuỳ chọn "kenburns"
-(mức zoom cuối, mặc định 1.06). Ảnh dọc được đặt giữa trên nền chính nó làm mờ.
+(mức zoom cuối, mặc định 1.0 = đứng yên; 1.03–1.06 = zoom rất chậm, mượt). Ảnh dọc được đặt giữa trên nền chính nó làm mờ.
+  "pan": "fit"|"lr"|"rl" (chỉ ảnh): ảnh rộng (panorama > 2:1). "lr"/"rl" = scale lấp đầy chiều cao khung, cửa sổ 16:9 chạy
+      ngang trái→phải / phải→trái suốt (out - in) giây, ease in-out (smoothstep), toạ độ sub-pixel (dựng ở 4x/2x rồi thu nhỏ).
+      "fit" (mặc định, kể cả ảnh rộng không ghi pan) = vừa chiều rộng trên nền mờ như ảnh dọc. Ảnh không rộng hơn khung
+      thì "lr"/"rl" tự về "fit" kèm cảnh báo. pan và kenburns không dùng cùng lúc (pan thắng).
+  "music_duck_db": số dB <= 0 (video): trong đoạn này nhạc nền (audio có duck_under_dialog) bị ép xuống đúng mức đó
+      (ramp 0.25 s ngoài hai đầu đoạn; -90 ≈ tắt hẳn). Dùng cho đoạn có nhạc/lời hát THẬT trong xe cần nghe, hoặc để nhạc nền
+      không đè lên nhạc gốc. Đoạn kề nhau gộp lại. Không đổi tiếng gốc (muốn hạ tiếng gốc dùng audio_gain_db).
 
   "punch_x", "punch_y": 0–1, mặc định 0.5 (video và covers) chọn tâm vùng crop của punch_in:
       0 = sát trái/trên, 1 = sát phải/dưới; x = (iw - iw/punch_in) * punch_x, y = (ih - ih/punch_in) * punch_y.
@@ -49,7 +56,8 @@ Trường nâng cao (EDL cũ không có các trường này vẫn render y như 
 Cách làm:
   1. Mỗi mục `video` (và mỗi cover) được render thành một đoạn trung gian cùng định dạng, cache theo hash
      (Edit/.cache/<profile>/). Sửa EDL thì chỉ render lại các đoạn đã đổi.
-  2. Nối các đoạn bằng concat demuxer, không encode lại.
+  2. Nối các đoạn bằng concat demuxer, không encode lại. Mỗi đoạn kèm `duration` = seg_duration để mọi đoạn chiếm đúng
+     thời lượng EDL (không có thì file thật dài hơn 0–30 ms mỗi đoạn, hình+thoại trôi khỏi overlay/nhạc/SFX neo theo EDL).
   3. Mix audio (thoại + lead/tail + nhạc có ducking + SFX + tiếng cover) -> loudnorm 2 lượt về -14 LUFS.
   4. Pass cuối: covers, overlay (`overlays`, ProRes alpha), phụ đề, ghép audio.
 """
@@ -181,33 +189,67 @@ def xfade_fc(vown, aown, ext, s, typ, dur, fps, pix):
             f"{aown}[xa]amix=inputs=2:normalize=0:duration=longest[a]"]
 
 
+@lru_cache(maxsize=None)
+def image_size(path):
+    vs = next(s for s in probe(path)["streams"] if s["codec_type"] == "video")
+    return int(vs["width"]), int(vs["height"])
+
+
 def render_still(proj, seg, prof, cache, grade_default="", xf=None):
-    """Ảnh tĩnh -> đoạn video dài (out - in) giây: nền là chính ảnh phóng to làm mờ, ảnh đặt giữa,
-    zoom chậm kiểu Ken Burns (`kenburns`: mức zoom cuối, mặc định 1.06; 1.0 = đứng yên)."""
+    """Ảnh tĩnh -> đoạn video dài (out - in) giây. Mặc định ảnh đứng yên, đặt giữa trên nền chính nó phóng to làm mờ.
+    `kenburns` (mức zoom cuối, mặc định 1.0 = đứng yên; 1.03-1.06 = zoom chậm) và `pan` ("lr"|"rl"|"fit", cho ảnh rộng).
+    Chống giật: dựng khung ở độ phân giải gấp SS lần (proxy 4x, final 2x), cắt/zoom ở độ phân giải đó rồi mới thu
+    nhỏ về khung chuẩn, nên toạ độ làm tròn nguyên pixel chỉ còn lệch 1/SS pixel đầu ra."""
     src = proj / seg["src"]
     dur = seg_duration(seg)
-    kb = float(seg.get("kenburns", 1.06))
+    kb = float(seg.get("kenburns", 1.0))
+    pan = seg.get("pan")  # None | "fit" | "lr" | "rl"
     grade = seg.get("grade", grade_default)
     fade = seg.get("transition_in") == "fade", seg.get("transition_out") == "fade"
-    key_l = ["still", str(src), dur, kb, grade, fade, prof, src.stat().st_mtime]
+    p = PROFILES[prof]
+    W, H, fps = p["w"], p["h"], p["fps"] or "60000/1001"
+    img = still_source(src, cache)
+    iw, ih = image_size(img)
+    if pan in ("lr", "rl") and iw / ih <= W / H * 1.02:
+        print(f"CẢNH BÁO: pan '{pan}' ở {seg.get('id', '')} cần ảnh rộng hơn khung (ảnh {iw}x{ih}), dùng 'fit'.",
+              file=sys.stderr)
+        pan = "fit"
+    if pan not in (None, "fit", "lr", "rl"):
+        print(f"CẢNH BÁO: pan '{pan}' không hợp lệ ở {seg.get('id', '')}, dùng 'fit'.", file=sys.stderr)
+        pan = "fit"
+    moving = pan in ("lr", "rl")
+    zoom = kb > 1.0 and not moving
+    ss = (4 if prof != "final" else 2) if (moving or zoom) else 1
+    key_l = ["still3", str(src), dur, kb, pan or "", grade, fade, prof, ss, src.stat().st_mtime]
     if xf:
         key_l.append({"xf": [xf[0].name, xf[1], xf[2]]})
     key = json.dumps(key_l, sort_keys=True)
     out = cache / (hashlib.sha1(key.encode()).hexdigest()[:16] + ".mp4")
     if out.exists():
         return out
-    p = PROFILES[prof]
-    W, H, fps = p["w"], p["h"], p["fps"] or "60000/1001"
-    img = still_source(src, cache)
     frames = max(int(round(dur * eval(fps))), 1)
+    num, _, den = fps.partition("/")
     last = "[sv]" if xf else "[v]"
-    fc = [f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=40:2,eq=brightness=-0.08[bg]",
-          f"[0:v]scale={W}:{H}:force_original_aspect_ratio=decrease[fg]",
-          "[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1" + (f",{grade}" if grade else "") +
-          f",zoompan=z='1+{kb - 1:.4f}*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={fps}"
-          f",format={p['pix']}" + (",fade=t=in:st=0:d=0.4" if fade[0] and not xf else "") +
-          (f",fade=t=out:st={max(dur - 0.4, 0):.3f}:d=0.4" if fade[1] else "") + last]
-    cmd = ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", fps, "-t", f"{dur:.3f}", "-i", str(img),
+    tail = ((f",{grade}" if grade else "") + f",format={p['pix']}" + (",fade=t=in:st=0:d=0.4" if fade[0] and not xf else "") +
+            (f",fade=t=out:st={max(dur - 0.4, 0):.3f}:d=0.4" if fade[1] else "") + last)
+    if moving:
+        # Ảnh scale lấp đầy chiều cao, cửa sổ crop W:H chạy ngang với ease in-out (smoothstep), toạ độ ở độ phân giải ss
+        pr = f"n/{max(frames - 1, 1)}"
+        e = f"({pr})*({pr})*(3-2*({pr}))"
+        xe = e if pan == "lr" else f"(1-{e})"
+        fc = [f"[0:v]scale=-2:{H * ss}:flags=lanczos,setsar=1,loop=loop={frames}:size=1:start=0,"
+              f"setpts=N*{den or 1}/{num}/TB,crop={W * ss}:{H * ss}:'(iw-ow)*{xe}':0,"
+              f"scale={W}:{H}:flags=lanczos,setsar=1,fps={fps}" + tail]
+    else:
+        # bg: ảnh phóng to làm mờ (làm ở khung chuẩn rồi nâng lên ss); fg: ảnh vừa khung ở độ phân giải ss
+        fc = [f"[0:v]split=2[a][b]",
+              f"[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=40:2,eq=brightness=-0.08"
+              + (f",scale={W * ss}:{H * ss}" if ss > 1 else "") + "[bg]",
+              f"[b]scale={W * ss}:{H * ss}:force_original_aspect_ratio=decrease[fg]",
+              "[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,"
+              f"zoompan=z='1+{kb - 1 if zoom else 0:.4f}*on/{frames}':"
+              f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={fps}" + tail]
+    cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", fps, "-i", str(img),
            "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
     if xf:
         cmd += ["-i", str(xf[0])]
@@ -420,6 +462,33 @@ def duck_expr(ducks):
     return "*".join(terms)
 
 
+MUSIC_DUCK_RAMP = 0.25  # giây hạ/nâng nhạc nền quanh đoạn có music_duck_db
+
+
+def music_duck_expr(vids, starts):
+    """Biểu thức volume (eval=frame) cho bus nhạc nền theo `music_duck_db` (dB, <= 0) của từng đoạn video.
+    Trong đoạn: nhạc nền về đúng mức đó; ramp 0.25 s nằm NGOÀI hai đầu đoạn. Đoạn kề nhau cùng mức thì gộp, khác mức
+    thì lấy mức thấp hơn. Trả về "" nếu EDL không dùng trường này."""
+    wins = []
+    for seg, a in zip(vids, starts):
+        db = seg.get("music_duck_db")
+        if db is None:
+            continue
+        g = 10 ** (min(float(db), 0.0) / 20)
+        b = a + seg_duration(seg)
+        if wins and abs(wins[-1][2] - g) < 1e-9 and a - wins[-1][1] <= 2 * MUSIC_DUCK_RAMP:
+            wins[-1][1] = b
+        else:
+            wins.append([a, b, g])
+    r, terms = MUSIC_DUCK_RAMP, []
+    for a, b, g in wins:
+        terms.append(f"if(between(t,{a - r:.4f},{b + r:.4f}),1-{1 - g:.6f}*min(1,min(({r}+t-{a:.4f})/{r},({r}+{b:.4f}-t)/{r})),1)")
+    expr = ""
+    for t in reversed(terms):
+        expr = t if not expr else f"min({t},{expr})"
+    return expr
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--edl", default=None)
@@ -466,7 +535,10 @@ def main():
 
     # 2. Nối
     lst = cache / "concat.txt"
-    lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in segs), encoding="utf-8")
+    # `duration` ép mỗi đoạn chiếm đúng seg_duration trên timeline: nếu không, concat dùng độ dài thật của file
+    # (làm tròn lên frame/gói AAC, +0..30 ms mỗi đoạn) nên hình + thoại trôi dần so với overlay, nhạc, SFX neo theo EDL.
+    lst.write_text("".join(f"file '{p.as_posix()}'\nduration {seg_duration(sg):.6f}\n" for p, sg in zip(segs, vids)),
+                   encoding="utf-8")
     joined = cache / "joined.mp4"
     run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(joined)])
 
@@ -534,7 +606,10 @@ def main():
     if music or sfx:
         fc.append(f"{dsrc}asplit=2[dlg][sc]")
         if music:
-            fc.append(f"{''.join(music)}amix=inputs={len(music)}:normalize=0[mus]")
+            mduck = music_duck_expr(vids, starts)
+            fc.append(f"{''.join(music)}amix=inputs={len(music)}:normalize=0[mus{'0' if mduck else ''}]")
+            if mduck:  # music_duck_db: ép nhạc nền xuống ở những đoạn có tiếng/nhạc gốc cần nghe rõ
+                fc.append(f"[mus0]volume='{mduck}':eval=frame[mus]")
             fc.append("[mus][sc]sidechaincompress=threshold=0.03:ratio=6:attack=30:release=600[duck]")
         else:
             fc.append("[sc]anullsink")
