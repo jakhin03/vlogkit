@@ -9,8 +9,7 @@
     vlog render [--final|--vertical] Finisher: render Edit\edl.json (proxy 1080p / 4K / Shorts 9:16)
     vlog motion [preview|render]    Mở preview / render 4K project HyperFrames của project hiện tại
     vlog motion batch [jobs.json] [--force]  Render hàng loạt overlay ProRes alpha 4K (mặc định Edit\motion_jobs.json)
-    vlog export [--edl X] [--out DIR] Xuất gói dự án FCPXML 1.9 cho DaVinci Resolve/Final Cut (Export
-le\)
+    vlog export [--edl X] [--out DIR] Xuất gói dự án FCPXML 1.9 cho DaVinci Resolve/Final Cut (Export\nle\)
     vlog update                     git pull + chạy lại install.ps1
 #>
 # Không dùng param(): PowerShell sẽ nuốt các cờ kiểu --out/--force thay vì chuyển cho script Python
@@ -192,7 +191,7 @@ switch ($Command) {
     "beats"      { & (Join-Path $Kit "venvs\asr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\beats.py") @Rest }
     "review"     { & (Join-Path $Kit "venvs\asr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\review.py") @Rest }
     "render"     { & (Join-Path $Kit "venvs\asr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\render_edl.py") @Rest }
-    "export"     { & (Join-Path $Kit "venvssr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\export_edl.py") @Rest }
+    "export"     { & (Join-Path $Kit "venvs\asr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\export_edl.py") @Rest }
     "motion"     { Invoke-Motion ($Rest | Select-Object -First 1) ($Rest | Select-Object -Skip 1) }
     "update"     { git -C $Kit pull; & (Join-Path $Kit "install.ps1") }
     default      { Get-Content $PSCommandPath -TotalCount 12 | Select-Object -Skip 1 | Write-Host }
