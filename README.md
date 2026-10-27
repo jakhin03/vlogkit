@@ -6,7 +6,10 @@ Cài một lệnh trên máy mới, tạo project mới một lệnh, và có s�
 | Role | Công cụ | Chạy ở đâu |
 |---|---|---|
 | Viewer | Claude Desktop / Claude Code (xem frame qua ffmpeg) | Claude |
-| Transcriber | Parakeet CTC 0.6B Vietnamese + KenLM 4-gram | local (CPU/CUDA) |
+| Transcriber | **PhoWhisper-large** (faster-whisper, chính) + Parakeet CTC 0.6B VI + KenLM (nhanh) | local (CPU/CUDA) |
+| Subtitles | `vlog subs` + Subtitle Edit (duyệt) + đốt phụ đề Be Vietnam Pro | local |
+| Comedy editor / Designer | skill + subagent: punch-in, freeze + chữ, meme caption, style guide, chỉnh màu | Claude |
+| Reviewer | `vlog review`: loudness, im lặng, khung đen, cắt ngang từ, contact sheet | local |
 | Animator | HyperFrames (HTML → MP4/ProRes 4K) | local (headless Chrome) |
 | B-roll researcher | Claude in Chrome | Chrome của bạn |
 | Sound designer | AudioLDM2 / Stable Audio Open | local (CPU/CUDA) |
@@ -40,6 +43,11 @@ claude                                               # rồi gõ /vlogkit:direct
 | Lệnh | Việc |
 |---|---|
 | `vlog doctor` | Kiểm tra máy, chọn encoder tốt nhất, ghi `config.json` |
+| `vlog transcribe2 Videos` | Transcript PhoWhisper (chính xác hơn), glossary ở `Edit\glossary.txt` |
+| `vlog render [--subs] [--final] [--vertical]` | Dựng từ `Edit\edl.json`: proxy 1080p / 4K / Shorts 9:16 |
+| `vlog subs` | Phụ đề theo timeline → `Edit\subs.srt` (sửa bằng Subtitle Edit) |
+| `vlog review [file]` | Kiểm tra kỹ thuật + nhịp bản dựng |
+| `vlog beats <nhạc>` | BPM, beat, điểm nhấn để cắt theo nhạc |
 | `vlog sfx "<prompt>" --n 3 --out Audio\sfx` | Tạo sound effect |
 | `vlog motion preview` / `vlog motion render` | Preview và render animation của project |
 | `vlog update` | `git pull` rồi cài lại phần thay đổi |
@@ -63,7 +71,7 @@ venvs/  models/  motion/  sfx-library/  config.json
 - Tất cả trao đổi qua **một hợp đồng chung `Edit/edl.json`** (schema trong `plugin/skills/director/SKILL.md`). Nhờ vậy có thể chạy song song, hoặc sau này chuyển sang automation (Claude Agent SDK, hàng đợi job) mà không phải đổi cách các role nói chuyện với nhau.
 
 ## Phiên bản đã kiểm chứng (2026-10)
-Python 3.11.9, torch 2.14.1 (CPU), nemo_toolkit 3.0.0, kenlm 0.2.0, pyctcdecode 0.5.0, diffusers 0.32.2 + transformers 4.49.0 (bản mới hơn làm hỏng AudioLDM2), HyperFrames 0.8.200, FFmpeg 9, Node 24.
+Python 3.11.9, torch 2.14.1 (CPU), nemo_toolkit 3.0.0, kenlm 0.2.0, pyctcdecode 0.5.0, faster-whisper 1.2.1 + ctranslate2 4.8.4 (PhoWhisper-large CT2), diffusers 0.32.2 + transformers 4.49.0 (bản mới hơn làm hỏng AudioLDM2), HyperFrames 0.8.200, FFmpeg 9, Node 24, Subtitle Edit, font Be Vietnam Pro (OFL, trong `fonts/`).
 
 Chưa kiểm chứng: bản CUDA (`-Torch cuda`), vì chưa có máy NVIDIA để thử.
 

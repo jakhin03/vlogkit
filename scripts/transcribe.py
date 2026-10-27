@@ -16,15 +16,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-import torch
-
 MODEL_ID = "nvidia/parakeet-ctc-0.6b-Vietnamese"
 KIT = Path(__file__).resolve().parents[1]
 MODELS = Path(os.environ.get("VLOGKIT_MODELS", KIT / "models"))
 MODEL_FILE = MODELS / "parakeet-ctc-0.6b-vi.nemo"
 LM_FILE = MODELS / "lm_4gram_wiki_traintext_4x_vi_en_dict_newStyleTone_PnC_vi_en_2.0.bin"
 LEX_FILE = LM_FILE.with_name(LM_FILE.stem + "_filtered.lexicon")
-DEVICE = os.environ.get("VLOGKIT_DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu")
 FRAME_SEC = 0.08  # FastConformer: subsampling 8× của bước 10 ms
 PUNCT = {".", ",", "?", "!"}
 MAX_PIECE_GAP = 5  # frame (0.4 s): sub-word cách xa hơn thì coi là từ mới
@@ -80,9 +77,19 @@ def fmt_ts(sec, srt=False):
     return f"{int(h):02d}:{int(m):02d}:{s:05.2f}"
 
 
+DEVICE = "cpu"
+
+
+def device():
+    import torch
+    return os.environ.get("VLOGKIT_DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu")
+
+
 def load_model(use_lm=True):
     """Trả về (model, decoder). decoder = beam search + KenLM 4-gram tiếng Việt, hoặc None."""
     import nemo.collections.asr as nemo_asr
+    global DEVICE
+    DEVICE = device()
     if not MODEL_FILE.exists():
         from huggingface_hub import hf_hub_download
         hf_hub_download(MODEL_ID, MODEL_FILE.name, local_dir=str(MODEL_FILE.parent))
@@ -140,6 +147,7 @@ def group_words(words, max_gap=0.7, max_len=8.0):
 
 def transcribe_file(model, decoder, src):
     import numpy as np
+    import torch
 
     segments, words = [], []
     with tempfile.TemporaryDirectory() as tmp:

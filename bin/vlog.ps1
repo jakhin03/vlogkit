@@ -12,7 +12,8 @@
 #>
 # Không dùng param(): PowerShell sẽ nuốt các cờ kiểu --out/--force thay vì chuyển cho script Python
 $Command = if ($args.Count) { [string]$args[0] } else { "help" }
-$Rest = if ($args.Count -gt 1) { @($args[1..($args.Count - 1)]) } else { @() }
+# [object[]] giữ dạng mảng kể cả khi chỉ có 1 tham số (nếu không, @Rest sẽ splat chuỗi thành từng ký tự)
+[object[]]$Rest = if ($args.Count -gt 1) { $args[1..($args.Count - 1)] } else { @() }
 # "Continue": PS 5.1 coi stderr của chương trình ngoài (ffmpeg, pip) là lỗi chết nếu để "Stop"
 $ErrorActionPreference = "Continue"
 $Kit = Split-Path $PSScriptRoot -Parent
@@ -157,6 +158,10 @@ switch ($Command) {
     "inventory"  { Invoke-Inventory ($Rest | Select-Object -First 1) }
     "transcribe" { & (Join-Path $Kit "venvs\asr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\transcribe.py") @Rest }
     "sfx"        { & (Join-Path $Kit "venvs\sfx\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\sfx.py") @Rest }
+    "transcribe2" { & (Join-Path $Kit "venvs\whisper\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\transcribe_whisper.py") @Rest }
+    "subs"       { & (Join-Path $Kit "venvs\asr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\subs.py") @Rest }
+    "beats"      { & (Join-Path $Kit "venvs\asr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\beats.py") @Rest }
+    "review"     { & (Join-Path $Kit "venvs\asr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\review.py") @Rest }
     "render"     { & (Join-Path $Kit "venvs\asr\Scripts\python.exe") -X utf8 (Join-Path $Kit "scripts\render_edl.py") @Rest }
     "motion"     { Invoke-Motion ($Rest | Select-Object -First 1) ($Rest | Select-Object -Skip 1) }
     "update"     { git -C $Kit pull; & (Join-Path $Kit "install.ps1") }

@@ -6,6 +6,7 @@
   Chạy lại bao nhiêu lần cũng được (idempotent): bước nào đã xong thì bỏ qua.
     1. Phần mềm nền (winget): Python 3.11, Node.js LTS, FFmpeg, Git
     2. venvs\asr  : Parakeet tiếng Việt (NeMo) + KenLM (wheel build sẵn, không cần VS Build Tools)
+       venvs\whisper: faster-whisper + PhoWhisper-large (transcript chính xác hơn, dùng cho phụ đề)
     3. venvs\sfx  : AudioLDM2 / Stable Audio (diffusers)
     4. models\    : Parakeet .nemo + LM 4-gram (tải từ Hugging Face, hoặc copy từ -ModelsFrom)
     5. HyperFrames CLI + headless Chrome
@@ -68,13 +69,17 @@ $apps = @(
     @{ Id = "Python.Python.$PY_VERSION"; Test = { & py "-$PY_VERSION" -c "1" 2>$null; $LASTEXITCODE -eq 0 } },
     @{ Id = "OpenJS.NodeJS.LTS";         Test = { (Has node) -and ([int]((node --version) -replace '^v(\d+).*', '$1') -ge 22) } },
     @{ Id = "Gyan.FFmpeg";               Test = { Has ffmpeg } },
-    @{ Id = "Git.Git";                   Test = { Has git } }
+    @{ Id = "Git.Git";                   Test = { Has git } },
+    # Subtitle Edit: duyệt/sửa phụ đề cùng video (không bắt buộc)
+    @{ Id = "Nikse.SubtitleEdit";        Optional = $true; Test = { (Test-Path "$env:ProgramFiles\Subtitle Edit") -or (Test-Path "${env:ProgramFiles(x86)}\Subtitle Edit") -or (Test-Path "$env:LOCALAPPDATA\Programs\Subtitle Edit") } }
 )
 foreach ($a in $apps) {
     if (& $a.Test) { Ok $a.Id; continue }
     winget install --id $a.Id -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
     Refresh-Path
-    if (& $a.Test) { Ok "$($a.Id) (vừa cài)" } else { throw "Cài $($a.Id) chưa thành công. Mở terminal mới rồi chạy lại install.ps1." }
+    if (& $a.Test) { Ok "$($a.Id) (vừa cài)" }
+    elseif ($a.Optional) { Warn "$($a.Id) chưa cài được (không bắt buộc) — có thể cài tay sau." }
+    else { throw "Cài $($a.Id) chưa thành công. Mở terminal mới rồi chạy lại install.ps1." }
 }
 $Python = (& py "-$PY_VERSION" -c "import sys; print(sys.executable)").Trim()
 
@@ -111,6 +116,20 @@ New-Venv "asr" "asr.txt" {
     Invoke-Native $py @("-m", "pip", "install", "-q", "--no-deps", "pyctcdecode==0.5.0")
 }
 
+# ---- 2b. Transcriber v2 (Whisper tiếng Việt) -------------------------------------------------
+Step "Transcriber v2: faster-whisper + PhoWhisper (venvs\whisper)"
+$wv = Join-Path $Kit "venvs\whisper"
+$wpy = Join-Path $wv "Scripts\python.exe"
+$wstamp = Join-Path $wv ".vlogkit-installed"
+$wwant = (Get-FileHash (Join-Path $Kit "requirements\whisper.txt")).Hash
+if ((Test-Path $wstamp) -and ((Get-Content $wstamp -Raw).Trim() -eq $wwant)) { Ok "venvs\whisper đã cài" } else {
+    if (-not (Test-Path $wpy)) { Invoke-Native $Python @("-m", "venv", $wv) }
+    Invoke-Native $wpy @("-m", "pip", "install", "-q", "--upgrade", "pip")
+    Invoke-Native $wpy @("-m", "pip", "install", "-q", "-r", (Join-Path $Kit "requirements\whisper.txt"))
+    Set-Content -Path $wstamp -Value $wwant
+    Ok "venvs\whisper"
+}
+
 # ---- 3. Sound designer --------------------------------------------------------------------
 if (-not $SkipSfx) {
     Step "Sound designer: AudioLDM2 / Stable Audio (venvs\sfx)"
@@ -134,6 +153,16 @@ if (-not $SkipModels) {
         if (Test-Path (Join-Path $Models $f)) { Ok $f; continue }
         Invoke-Native $asrPy @("-c", "from huggingface_hub import hf_hub_download as d; d('$PARAKEET_REPO', '$f', local_dir=r'$Models')")
         Ok "$f (vừa tải)"
+    }
+    Step "Tải PhoWhisper-large CT2 (~3.1 GB) cho Transcriber v2"
+    $pho = Join-Path $Models "phowhisper-large-ct2"
+    if (Test-Path (Join-Path $pho "model.bin")) { Ok "phowhisper-large-ct2" } else {
+        if ($ModelsFrom -and (Test-Path (Join-Path $ModelsFrom "phowhisper-large-ct2\model.bin"))) {
+            Copy-Item -Recurse (Join-Path $ModelsFrom "phowhisper-large-ct2") $Models
+        } else {
+            Invoke-Native $asrPy @("-c", "from huggingface_hub import snapshot_download as s; s('thoaibuiic/PhoWhisper-large-ct2', local_dir=r'$pho')")
+        }
+        Ok "phowhisper-large-ct2 (vừa tải)"
     }
     if (-not $SkipSfx) {
         Step "Tải sẵn AudioLDM2 vào cache Hugging Face (~3 GB)"

@@ -4,12 +4,18 @@ Dùng (qua CLI của VlogKit, chạy trong thư mục project):
     vlog render                      # proxy 1080p nhanh -> Edit/rough_cut.mp4
     vlog render --final              # 4K HEVC 10-bit + loudnorm -> Export/<slug>_4K.mp4
     vlog render --vertical           # bản dọc 9:16 (Shorts), dùng edl_shorts.json nếu có
+    vlog render --subs               # đốt phụ đề Edit/subs.srt (font Be Vietnam Pro) — kết hợp được với --final
+
+Trường hỗ trợ trên mục `video`: in, out, speed, punch_in (1.1–1.3 = zoom che jump cut / nhấn mạnh),
+freeze (giây dừng hình cuối đoạn, để chèn chữ/meme), grade (filter ffmpeg chỉnh màu, ghi đè `timeline.grade`),
+audio_gain_db, transition_in/out ("fade"), crop_x (bản dọc).
 
 Cách làm:
   1. Mỗi mục `video` được render thành một đoạn trung gian cùng định dạng, cache theo hash
      (Edit/.cache/<profile>/). Sửa EDL thì chỉ render lại các đoạn đã đổi.
   2. Nối các đoạn bằng concat demuxer, không encode lại.
-  3. Pass cuối: đặt overlay (`overlays`), mix nhạc/SFX (`audio`, có ducking dưới thoại), loudnorm.
+  3. Mix audio (thoại + nhạc có ducking + SFX) -> loudnorm 2 lượt về -14 LUFS.
+  4. Pass cuối: overlay (`overlays`, ProRes alpha) + phụ đề, ghép audio.
 """
 import argparse
 import hashlib
@@ -49,7 +55,12 @@ def final_encoder():
     return args
 
 
-def render_segment(proj, seg, prof, cache):
+def seg_duration(seg):
+    """Thời lượng trên timeline của một mục video (kể cả freeze ở cuối)."""
+    return (float(seg["out"]) - float(seg["in"])) / float(seg.get("speed", 1.0)) + float(seg.get("freeze", 0))
+
+
+def render_segment(proj, seg, prof, cache, grade_default=""):
     """Một mục video -> đoạn trung gian chuẩn hoá. Trả về đường dẫn."""
     src = proj / seg["src"]
     speed = float(seg.get("speed", 1.0))
@@ -57,15 +68,17 @@ def render_segment(proj, seg, prof, cache):
     gain = float(seg.get("audio_gain_db", 0))
     fade = seg.get("transition_in") == "fade", seg.get("transition_out") == "fade"
     crop_x = float(seg.get("crop_x", 0.5))  # vị trí khung crop ngang khi làm bản dọc (0 = trái, 1 = phải)
-    key = json.dumps([str(src), seg["in"], seg["out"], speed, punch, gain, fade, crop_x, prof, src.stat().st_mtime],
-                     sort_keys=True, default=str)
+    freeze = float(seg.get("freeze", 0))    # giây dừng hình ở cuối đoạn (để chèn chữ/meme)
+    grade = seg.get("grade", grade_default)  # chuỗi filter ffmpeg chỉnh màu, "" = không chỉnh
+    key = json.dumps([str(src), seg["in"], seg["out"], speed, punch, gain, fade, crop_x, freeze, grade, prof,
+                      src.stat().st_mtime], sort_keys=True, default=str)
     out = cache / (hashlib.sha1(key.encode()).hexdigest()[:16] + ".mp4")
     if out.exists():
         return out
 
     p = PROFILES[prof]
     dur_in = float(seg["out"]) - float(seg["in"])
-    dur_out = dur_in / speed
+    dur_out = dur_in / speed + freeze
     info = probe(src)
     has_audio = any(s["codec_type"] == "audio" for s in info["streams"])
     fps = p["fps"] or "60000/1001"
@@ -78,7 +91,12 @@ def render_segment(proj, seg, prof, cache):
         vf = [f"scale={W}:{H}:force_original_aspect_ratio=decrease", f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black"]
     if punch > 1.0:
         vf.append(f"crop=iw/{punch}:ih/{punch}")
-    vf += [f"scale={W}:{H}:flags=lanczos", "setsar=1", f"setpts=(PTS-STARTPTS)/{speed}", f"fps={fps}", f"format={p['pix']}"]
+    vf += [f"scale={W}:{H}:flags=lanczos", "setsar=1"]
+    if grade:
+        vf.append(grade)
+    vf += [f"setpts=(PTS-STARTPTS)/{speed}", f"fps={fps}", f"format={p['pix']}"]
+    if freeze:
+        vf.append(f"tpad=stop_mode=clone:stop_duration={freeze}")
     if fade[0]:
         vf.append("fade=t=in:st=0:d=0.4")
     if fade[1]:
@@ -87,6 +105,8 @@ def render_segment(proj, seg, prof, cache):
     af = ["aresample=48000", "aformat=channel_layouts=stereo"]
     if speed != 1.0:
         af.append(f"atempo={max(speed, 0.5)}" if speed >= 0.5 else "volume=0")
+    if freeze:
+        af.append(f"apad=pad_dur={freeze}")
     af += [f"volume={gain}dB", "afade=t=in:st=0:d=0.05", f"afade=t=out:st={max(dur_out - 0.05, 0):.3f}:d=0.05"]
 
     cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{float(seg['in']):.3f}", "-t", f"{dur_in:.3f}", "-i", str(src)]
@@ -106,6 +126,8 @@ def main():
     ap.add_argument("--vertical", action="store_true")
     ap.add_argument("--out", default=None)
     ap.add_argument("--project", default=".")
+    ap.add_argument("--subs", nargs="?", const="Edit/subs.srt", default=None,
+                    help="đốt phụ đề vào hình (mặc định Edit/subs.srt, hoặc trường `subtitles` trong EDL)")
     args = ap.parse_args()
 
     proj = Path(args.project).resolve()
@@ -115,12 +137,13 @@ def main():
     meta = json.loads((proj / ".vlogkit.json").read_text(encoding="utf-8")) if (proj / ".vlogkit.json").exists() else {"slug": proj.name}
     cache = proj / "Edit" / ".cache" / prof
     cache.mkdir(parents=True, exist_ok=True)
+    grade_default = edl.get("timeline", {}).get("grade", "")
 
     # 1. Từng đoạn
     segs, t = [], 0.0
     for i, seg in enumerate(edl["video"], 1):
-        path = render_segment(proj, seg, prof, cache)
-        d = (float(seg["out"]) - float(seg["in"])) / float(seg.get("speed", 1.0))
+        path = render_segment(proj, seg, prof, cache, grade_default)
+        d = seg_duration(seg)
         segs.append(path)
         print(f"[{i}/{len(edl['video'])}] {t:7.2f}s  {seg.get('id', '')}  {seg.get('note', '')[:60]}", flush=True)
         t += d
@@ -140,21 +163,11 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     W, H = PROFILES[prof]["w"], PROFILES[prof]["h"]
 
-    inputs, fc = ["-i", str(joined)], []
-    vlabel, n = "0:v", 1
-    for ov in edl.get("overlays", []):
-        if prof == "vertical" and not ov.get("vertical", False):
-            continue
-        inputs += ["-i", str(proj / ov["src"])]
-        at = float(ov["at"])
-        fc.append(f"[{n}:v]scale={W}:{H},setpts=PTS-STARTPTS+{at}/TB[ov{n}]")
-        fc.append(f"[{vlabel}][ov{n}]overlay=eof_action=pass:enable='between(t,{at},{at + float(ov['duration'])})'[v{n}]")
-        vlabel, n = f"v{n}", n + 1
-
-    dialog = "[0:a]"
+    # 3a. Mix audio (thoại gốc + nhạc có ducking + SFX) -> mix.wav
+    ain, fc, n = ["-i", str(joined)], [], 1
     music, sfx = [], []
     for a in edl.get("audio", []):
-        inputs += ["-i", str(proj / a["src"])]
+        ain += ["-i", str(proj / a["src"])]
         at_ms = int(float(a["at"]) * 1000)
         chain = f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo"
         if a.get("in") is not None:
@@ -173,28 +186,61 @@ def main():
 
     if music or sfx:
         fc.append("[0:a]asplit=2[dlg][sc]")
-        dialog = "[dlg]"
-        mixed_music = ""
         if music:
             fc.append(f"{''.join(music)}amix=inputs={len(music)}:normalize=0[mus]")
             fc.append("[mus][sc]sidechaincompress=threshold=0.03:ratio=6:attack=30:release=600[duck]")
-            mixed_music = "[duck]"
         else:
             fc.append("[sc]anullsink")
-        parts = [dialog] + ([mixed_music] if mixed_music else []) + sfx
+        parts = ["[dlg]"] + (["[duck]"] if music else []) + sfx
         fc.append(f"{''.join(parts)}amix=inputs={len(parts)}:normalize=0:duration=first[mix]")
-        alabel = "[mix]"
     else:
-        alabel = "[0:a]"
-    fc.append(f"{alabel}loudnorm=I=-14:TP=-1:LRA=11,aresample=48000[aout]")
+        fc.append("[0:a]anull[mix]")
+    mix = cache / "mix.wav"
+    run(["ffmpeg", "-v", "error", "-y"] + ain + ["-filter_complex", ";".join(fc), "-map", "[mix]", "-t", f"{total:.3f}",
+                                               "-c:a", "pcm_s24le", "-ar", "48000", str(mix)])
 
-    venc = PROFILES[prof]["venc"] or final_encoder()
-    vmap = f"[{vlabel}]" if vlabel != "0:v" else "0:v"
-    cmd = ["ffmpeg", "-v", "error", "-y"] + inputs + ["-filter_complex", ";".join(fc), "-map", vmap, "-map", "[aout]"]
-    cmd += (venc if vlabel != "0:v" else ["-c:v", "copy"])
-    cmd += ["-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-t", f"{total:.3f}", "-movflags", "+faststart", str(out)]
-    run(cmd)
-    print(f"Xong: {out}  ({total / 60:.1f} phút, {len(segs)} đoạn)")
+    # 3b. Loudnorm 2 lượt: đo rồi chuẩn hoá tuyến tính về -14 LUFS (YouTube)
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(mix), "-af", "loudnorm=I=-14:TP=-1:LRA=11:print_format=json",
+                        "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    m = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
+    loud = (f"loudnorm=I=-14:TP=-1:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:"
+            f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,"
+            "aresample=48000")
+
+    # 3c. Hình: overlay + phụ đề, ghép với audio đã chuẩn hoá
+    vin, vfc, vlabel, n = ["-i", str(joined)], [], "0:v", 1
+    for ov in edl.get("overlays", []):
+        if prof == "vertical" and not ov.get("vertical", False):
+            continue
+        vin += ["-i", str(proj / ov["src"])]
+        at = float(ov["at"])
+        vfc.append(f"[{n}:v]scale={W}:{H},setpts=PTS-STARTPTS+{at}/TB[ov{n}]")
+        vfc.append(f"[{vlabel}][ov{n}]overlay=eof_action=pass:enable='between(t,{at},{at + float(ov['duration'])})'[v{n}]")
+        vlabel, n = f"v{n}", n + 1
+    subs = args.subs
+    if subs:
+        if not (proj / subs).exists():
+            sys.exit(f"Không thấy file phụ đề {subs}. Chạy `vlog subs` trước.")
+        fonts = (KIT / "fonts").as_posix().replace(":", "\\:")
+        size = 13 if prof == "vertical" else 15  # theo hệ toạ độ 288px của libass
+        style = (f"FontName=Be Vietnam Pro,FontSize={size},Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,"
+                 f"BorderStyle=1,Outline=1.6,Shadow=0.8,MarginV={40 if prof == 'vertical' else 22}")
+        vfc.append(f"[{vlabel}]subtitles={Path(subs).as_posix()}:fontsdir='{fonts}':force_style='{style}'[vs]")
+        vlabel = "vs"
+    vin += ["-i", str(mix)]
+    cmd = ["ffmpeg", "-v", "error", "-y"] + vin
+    if vfc:
+        cmd += ["-filter_complex", ";".join(vfc), "-map", f"[{vlabel}]"]
+        cmd += PROFILES[prof]["venc"] or final_encoder()
+        cmd += ["-pix_fmt", PROFILES[prof]["pix"]]
+    else:
+        cmd += ["-map", "0:v", "-c:v", "copy"]
+    cmd += ["-map", f"{n}:a", "-af", loud, "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-t", f"{total:.3f}",
+            "-movflags", "+faststart", str(out)]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=proj)
+    if r.returncode != 0:
+        sys.exit(f"ffmpeg lỗi ở pass cuối:\n{r.stderr[-2000:]}")
+    print(f"Xong: {out}  ({total / 60:.1f} phút, {len(segs)} đoạn, loudness gốc {m['input_i']} LUFS → -14)")
 
 
 if __name__ == "__main__":
