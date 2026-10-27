@@ -11,6 +11,7 @@ description: Cắt ghép, dựng rough cut và xuất bản cuối 4K cho vlog b
 - `vlog render`: dựng proxy 1080p từ `Edit/edl.json` → `Edit/rough_cut.mp4`.
 - `vlog render --final`: 4K bằng encoder trong config → `Export/<slug>_4K.mp4`.
 - `vlog render --vertical`: bản Shorts 9:16, dùng `Edit/edl_shorts.json` nếu có. Mỗi mục có thể đặt `crop_x` (0–1) để chọn vị trí khung crop.
+- Ảnh tĩnh (jpg/png/**heic**) đặt thẳng vào `video`: `{"src": "Videos/…/IMG_5100.HEIC", "in": 0, "out": 1.5, "kenburns": 1.06}`. Renderer tự chuyển HEIC sang PNG, đặt ảnh dọc giữa nền mờ, zoom chậm. Hợp với chuỗi ảnh nhanh 0.4–0.8 s/ảnh + tiếng chụp ảnh.
 - Mỗi đoạn được cache trong `Edit/.cache/<profile>/`. Sửa EDL thì chỉ đoạn đổi được render lại, còn overlay và audio mix chạy lại ở pass cuối.
 - Mẹo: viết EDL bằng một script nhỏ (`Edit/build_edl.py`), neo nhạc và overlay theo `id` đoạn để chúng tự dời khi sửa dựng.
 - Hạn chế hiện tại: loudnorm chạy một lượt nên thường ra khoảng -16 LUFS thay vì -14. `audio_lead`/`audio_tail` (J/L-cut) chưa được renderer xử lý; tạm làm J-cut bằng mục `audio` kind `dialog` lấy từ file gốc.

@@ -9,6 +9,8 @@ Dùng (qua CLI của VlogKit, chạy trong thư mục project):
 Trường hỗ trợ trên mục `video`: in, out, speed, punch_in (1.1–1.3 = zoom che jump cut / nhấn mạnh),
 freeze (giây dừng hình cuối đoạn, để chèn chữ/meme), grade (filter ffmpeg chỉnh màu, ghi đè `timeline.grade`),
 audio_gain_db, transition_in/out ("fade"), crop_x (bản dọc).
+Mục `video` cũng có thể là ảnh (jpg/png/heic): đặt "in": 0, "out": <số giây hiển thị>, tuỳ chọn "kenburns"
+(mức zoom cuối, mặc định 1.06). Ảnh dọc được đặt giữa trên nền chính nó làm mờ.
 
 Cách làm:
   1. Mỗi mục `video` được render thành một đoạn trung gian cùng định dạng, cache theo hash
@@ -60,9 +62,55 @@ def seg_duration(seg):
     return (float(seg["out"]) - float(seg["in"])) / float(seg.get("speed", 1.0)) + float(seg.get("freeze", 0))
 
 
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".heic", ".heif"}
+
+
+def still_source(src, cache):
+    """Ảnh HEIC là lưới tile, ffmpeg chỉ giải mã được qua filtergraph riêng -> chuyển sang PNG một lần (cache)."""
+    if src.suffix.lower() not in (".heic", ".heif"):
+        return src
+    png = cache.parent / "stills" / (hashlib.sha1(f"{src}{src.stat().st_mtime}".encode()).hexdigest()[:16] + ".png")
+    if not png.exists():
+        png.parent.mkdir(parents=True, exist_ok=True)
+        run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-frames:v", "1", str(png)])
+    return png
+
+
+def render_still(proj, seg, prof, cache, grade_default=""):
+    """Ảnh tĩnh -> đoạn video dài (out - in) giây: nền là chính ảnh phóng to làm mờ, ảnh đặt giữa,
+    zoom chậm kiểu Ken Burns (`kenburns`: mức zoom cuối, mặc định 1.06; 1.0 = đứng yên)."""
+    src = proj / seg["src"]
+    dur = seg_duration(seg)
+    kb = float(seg.get("kenburns", 1.06))
+    grade = seg.get("grade", grade_default)
+    fade = seg.get("transition_in") == "fade", seg.get("transition_out") == "fade"
+    key = json.dumps(["still", str(src), dur, kb, grade, fade, prof, src.stat().st_mtime], sort_keys=True)
+    out = cache / (hashlib.sha1(key.encode()).hexdigest()[:16] + ".mp4")
+    if out.exists():
+        return out
+    p = PROFILES[prof]
+    W, H, fps = p["w"], p["h"], p["fps"] or "60000/1001"
+    img = still_source(src, cache)
+    frames = max(int(round(dur * eval(fps))), 1)
+    fc = [f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=40:2,eq=brightness=-0.08[bg]",
+          f"[0:v]scale={W}:{H}:force_original_aspect_ratio=decrease[fg]",
+          "[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1" + (f",{grade}" if grade else "") +
+          f",zoompan=z='1+{kb - 1:.4f}*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={fps}"
+          f",format={p['pix']}" + (",fade=t=in:st=0:d=0.4" if fade[0] else "") +
+          (f",fade=t=out:st={max(dur - 0.4, 0):.3f}:d=0.4" if fade[1] else "") + "[v]"]
+    cmd = ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", fps, "-t", f"{dur:.3f}", "-i", str(img),
+           "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo",
+           "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "1:a:0", "-frames:v", str(frames), "-t", f"{dur:.3f}"]
+    cmd += (p["venc"] or final_encoder()) + ["-c:a", "aac", "-b:a", "256k", "-ar", "48000", str(out)]
+    run(cmd)
+    return out
+
+
 def render_segment(proj, seg, prof, cache, grade_default=""):
     """Một mục video -> đoạn trung gian chuẩn hoá. Trả về đường dẫn."""
     src = proj / seg["src"]
+    if src.suffix.lower() in IMAGE_EXT:
+        return render_still(proj, seg, prof, cache, grade_default)
     speed = float(seg.get("speed", 1.0))
     punch = float(seg.get("punch_in", 1.0))
     gain = float(seg.get("audio_gain_db", 0))
