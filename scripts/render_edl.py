@@ -16,6 +16,7 @@ Mục `video` cũng có thể là ảnh (jpg/png/heic): đặt "in": 0, "out": <
       ngang trái→phải / phải→trái suốt (out - in) giây, ease in-out (smoothstep), toạ độ sub-pixel (dựng ở 4x/2x rồi thu nhỏ).
       "fit" (mặc định, kể cả ảnh rộng không ghi pan) = vừa chiều rộng trên nền mờ như ảnh dọc. Ảnh không rộng hơn khung
       thì "lr"/"rl" tự về "fit" kèm cảnh báo. pan và kenburns không dùng cùng lúc (pan thắng).
+  "transpose": 1|2 (video): xoay hình 90° (1 = theo chiều kim đồng hồ, 2 = ngược) cho video dọc lưu ngang không có thẻ rotation; tự bật fill blur.
   "fill": "blur"|"pad" (video và covers): nguồn không vừa khung 16:9 thì phần thừa là nền chính khung hình phóng to làm mờ,
       tối nhẹ ("blur", như ảnh dọc) hay viền đen ("pad"). Mặc định: tự "blur" khi nguồn dọc (rộng/cao < 1, đã tính
       rotation), ngoài ra "pad" như cũ nên cache nguồn ngang không đổi. Bản dọc 9:16 và đoạn có stabilize luôn dùng pad.
@@ -309,7 +310,8 @@ def render_segment(proj, seg, prof, cache, grade_default="", xf=None, open_in=Fa
     grade = seg.get("grade", grade_default)  # chuỗi filter ffmpeg chỉnh màu, "" = không chỉnh
     stab = max(0.0, min(float(seg.get("stabilize", 0)), 1.0))
     # fill: "blur" = nền mờ thay vì pad đen; mặc định tự bật cho nguồn dọc (tỉ lệ < 1). Bản dọc 9:16 và stabilize không dùng.
-    fill = seg.get("fill") or ("blur" if source_aspect(src) < 1.0 else "")
+    tp = int(seg.get("transpose", 0) or 0)  # 1 = xoay 90° theo chiều kim đồng hồ, 2 = ngược chiều (video dọc lưu ngang, không có thẻ rotation)
+    fill = seg.get("fill") or ("blur" if (source_aspect(src) < 1.0 or tp in (1, 2)) else "")
     if fill not in ("", "blur", "pad"):
         print(f"CẢNH BÁO: fill '{fill}' không hợp lệ ở {seg.get('id', '')}, bỏ qua.", file=sys.stderr)
         fill = ""
@@ -322,6 +324,8 @@ def render_segment(proj, seg, prof, cache, grade_default="", xf=None, open_in=Fa
         extra["punch_xy"] = [punch_x, punch_y]
     if fill == "blur":  # chỉ vào khoá khi dùng -> cache nguồn ngang giữ nguyên
         extra["fill"] = "blur"
+    if tp:
+        extra["transpose"] = tp
     if stab > 0:
         extra["stab"] = [stab, stab_method()]
     if xf:
@@ -359,6 +363,8 @@ def render_segment(proj, seg, prof, cache, grade_default="", xf=None, open_in=Fa
         vf = [blur_fill_filter(W, H)]
     else:
         vf = pad
+    if tp in (1, 2):
+        vf.insert(0, f"transpose={tp}")
     if punch > 1.0:
         vf.append(f"crop=iw/{punch}:ih/{punch}:(iw-iw/{punch})*{punch_x}:(ih-ih/{punch})*{punch_y}")
     vf += [f"scale={W}:{H}:flags=lanczos", "setsar=1"]
