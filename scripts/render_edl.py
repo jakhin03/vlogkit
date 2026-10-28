@@ -59,7 +59,7 @@ Trường nâng cao (EDL cũ không có các trường này vẫn render y như 
 Cách làm:
   1. Mỗi mục `video` (và mỗi cover) được render thành một đoạn trung gian cùng định dạng, cache theo hash
      (Edit/.cache/<profile>/). Sửa EDL thì chỉ render lại các đoạn đã đổi.
-  2. Nối các đoạn bằng concat demuxer, không encode lại. Mỗi đoạn kèm `duration` = seg_duration để mọi đoạn chiếm đúng
+  2. Nối các đoạn bằng concat demuxer, không encode lại (chỉ HÌNH; tiếng ghép riêng thành dialog.wav đúng số mẫu). Mỗi đoạn kèm `duration` = seg_duration để mọi đoạn chiếm đúng
      thời lượng EDL (không có thì file thật dài hơn 0–30 ms mỗi đoạn, hình+thoại trôi khỏi overlay/nhạc/SFX neo theo EDL).
   3. Mix audio (thoại + lead/tail + nhạc có ducking + SFX + tiếng cover) -> loudnorm 2 lượt về -14 LUFS.
   4. Pass cuối: covers, overlay (`overlays`, ProRes alpha), phụ đề, ghép audio.
@@ -463,6 +463,27 @@ def render_cover(proj, cv, prof, cache, grade_default):
     return render_segment(proj, e, prof, cache, grade_default)
 
 
+def build_dialog(segs, vids, out):
+    """Ghép audio các đoạn thành dialog.wav (s16 stereo 48 kHz) dài chính xác theo timeline.
+    Mỗi đoạn được giải mã riêng rồi cắt/đệm câm đúng số mẫu = round(end*48000) - round(start*48000) (làm tròn theo mốc
+    cộng dồn nên không tích lỗi), nhờ đó tiếng khớp hình ở mọi đoạn, không phụ thuộc priming/padding của AAC."""
+    import wave
+    t, pos = 0.0, 0
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(48000)
+        for path, sg in zip(segs, vids):
+            t += seg_duration(sg)
+            n = round(t * 48000) - pos
+            pos += n
+            r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-map", "0:a:0", "-ac", "2", "-ar", "48000",
+                                "-f", "s16le", "-"], capture_output=True)
+            raw = r.stdout[:n * 4]
+            w.writeframes(raw + bytes(n * 4 - len(raw)))
+    return out
+
+
 # ---------- J/L-cut ----------
 
 def jl_plan(proj, segs_edl, starts, total):
@@ -580,7 +601,11 @@ def main():
     lst.write_text("".join(f"file '{p.as_posix()}'\nduration {seg_duration(sg):.6f}\n" for p, sg in zip(segs, vids)),
                    encoding="utf-8")
     joined = cache / "joined.mp4"
-    run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(joined)])
+    # Chỉ copy HÌNH. Audio AAC nối bằng concat copy bị lệch: mỗi file mang thêm priming/padding (~30 ms) nên khi giải mã
+    # liền mạch, tiếng dài hơn hình ~30 ms mỗi đoạn và trôi dần (156 đoạn -> lệch ~4.6 s). Tiếng làm riêng ở dialog.wav.
+    run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-map", "0:v:0", "-c", "copy",
+         "-an", str(joined)])
+    dialog = build_dialog(segs, vids, cache / "dialog.wav")
 
     # 3. Overlay + mix audio + loudnorm
     default_out = {"proxy": proj / "Edit" / "rough_cut.mp4",
@@ -591,7 +616,7 @@ def main():
     W, H = PROFILES[prof]["w"], PROFILES[prof]["h"]
 
     # 3a. Mix audio (thoại gốc + lead/tail + nhạc có ducking + SFX + tiếng cover) -> mix.wav
-    ain, fc, n = ["-i", str(joined)], [], 1
+    ain, fc, n = ["-i", str(dialog)], [], 1
     music, sfx = [], []
     for a in edl.get("audio", []):
         ain += ["-i", str(proj / a["src"])]
