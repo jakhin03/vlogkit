@@ -670,13 +670,19 @@ def main():
             "aresample=48000")
 
     # 3c. Hình: covers + overlay + phụ đề, ghép với audio đã chuẩn hoá (lớp: main < covers < overlays < subs)
+    # Cover/overlay nạp bằng filter `movie=` chứ không qua `-i`: với ffmpeg 9, input `-i` có timestamp dời xa
+    # (setpts/itsoffset hàng trăm giây) bị bộ lập lịch đọc lệch nhịp nền -> overlay chỉ hiện ~0.5 s rồi mất.
+    def movie(p):
+        rel = os.path.relpath(Path(p), proj).replace("\\", "/")
+        rel = rel.replace("\\", "\\\\").replace("'", "\\'").replace(":", "\\:")
+        return f"movie='{rel}'"
+
     vin, vfc, vlabel, n = ["-i", str(joined)], [], "0:v", 1
     pix = PROFILES[prof]["pix"]
     for cv, cpath in covers:
-        vin += ["-i", str(cpath)]
         at, dur = float(cv["at"]), seg_duration(cv)
         fi, fo = cv.get("transition_in") == "fade", cv.get("transition_out") == "fade"
-        chain = f"[{n}:v]"
+        chain = movie(cpath) + ","
         if fi or fo:  # hoà alpha với hình bên dưới
             chain += "format=" + pix.replace("yuv420p", "yuva420p")
             if fi:
@@ -691,9 +697,8 @@ def main():
     for ov in edl.get("overlays", []):
         if prof == "vertical" and not ov.get("vertical", False):
             continue
-        vin += ["-i", str(proj / ov["src"])]
         at = float(ov["at"])
-        vfc.append(f"[{n}:v]scale={W}:{H},setpts=PTS-STARTPTS+{at}/TB[ov{n}]")
+        vfc.append(f"{movie(proj / ov['src'])},scale={W}:{H},setpts=PTS-STARTPTS+{at}/TB[ov{n}]")
         vfc.append(f"[{vlabel}][ov{n}]overlay=eof_action=pass:enable='between(t,{at},{at + float(ov['duration'])})'[v{n}]")
         vlabel, n = f"v{n}", n + 1
     subs = args.subs
@@ -714,7 +719,7 @@ def main():
         cmd += ["-pix_fmt", PROFILES[prof]["pix"]]
     else:
         cmd += ["-map", "0:v", "-c:v", "copy"]
-    cmd += ["-map", f"{n}:a", "-af", loud, "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-t", f"{total:.3f}",
+    cmd += ["-map", "1:a", "-af", loud, "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-t", f"{total:.3f}",
             "-movflags", "+faststart", str(out)]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=proj)
     if r.returncode != 0:
