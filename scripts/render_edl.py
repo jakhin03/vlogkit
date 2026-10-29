@@ -52,6 +52,12 @@ Trường nâng cao (EDL cũ không có các trường này vẫn render y như 
       Nếu đoạn trước là ảnh, có `freeze`, hoặc hết footage sau `out` thì nền là frame cuối của đoạn trước giữ nguyên.
       Đoạn đầu timeline bỏ qua xfade. s bị cắt còn tối đa 90% thời lượng đoạn.
 
+  Top-level "overlays": [ {id, src, at, duration, scale?, anchor?} ]  (ProRes alpha phủ lên covers, dưới phụ đề)
+      "scale": 0.5–1.0 (tuỳ chọn): thu nhỏ overlay còn (W*s, H*s) lúc ghép, khỏi render lại file motion. Mặc định 1 = như cũ.
+      "anchor": [ax, ay] (tuỳ chọn, 0–1, mặc định [0.5, 0.5]): điểm của khung hình đứng yên khi thu nhỏ (thường là tâm
+      phần nội dung nhìn thấy của overlay) -> overlay đặt tại x = ax*W*(1-s), y = ay*H*(1-s), giữ nguyên góc/cạnh của nó.
+      Chỉ dùng cho chữ chú thích; vòng khoanh/callout phải khớp hình thì đừng đặt scale.
+
   Top-level "covers": [ {id, src, in, out, at, speed?, grade?, punch_in?, stabilize?, audio_gain_db?, transition_in/out?} ]
       B-roll phủ hình lên track chính (audio track chính vẫn chạy). `at` tính trên timeline cuối. Thứ tự lớp:
       main < covers < overlays < subs. audio_gain_db mặc định -90 (tắt tiếng cover); > -60 thì tiếng cover được trộn vào.
@@ -821,8 +827,16 @@ def final_chunk(proj, args, prof, joined, covers, ovs, c0, c1, nfr, part):
         if not (c0 <= at < c1):
             continue
         at = round(at - c0, 6)
-        vfc.append(f"{movie(proj / ov['src'])},scale={W}:{H},setpts=PTS-STARTPTS+{at}/TB[ov{n}]")
-        vfc.append(f"[{vlabel}][ov{n}]overlay=eof_action=pass:enable='between(t,{at},{at + float(ov['duration'])})'[v{n}]")
+        sc = min(max(float(ov.get("scale", 1.0)), 0.5), 1.0)
+        pos = ""
+        if sc < 0.999:  # thu nhỏ quanh điểm neo: giữ nguyên điểm anchor của khung
+            ax, ay = ov.get("anchor") or [0.5, 0.5]
+            sw, sh = int(round(W * sc / 2)) * 2, int(round(H * sc / 2)) * 2
+            pos = f":x={round(float(ax) * (W - sw))}:y={round(float(ay) * (H - sh))}"
+            vfc.append(f"{movie(proj / ov['src'])},scale={sw}:{sh}:flags=lanczos,setpts=PTS-STARTPTS+{at}/TB[ov{n}]")
+        else:
+            vfc.append(f"{movie(proj / ov['src'])},scale={W}:{H},setpts=PTS-STARTPTS+{at}/TB[ov{n}]")
+        vfc.append(f"[{vlabel}][ov{n}]overlay=eof_action=pass{pos}:enable='between(t,{at},{at + float(ov['duration'])})'[v{n}]")
         vlabel, n = f"v{n}", n + 1
     subs = args.subs
     if subs:
