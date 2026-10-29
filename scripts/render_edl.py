@@ -637,6 +637,11 @@ def main():
         i = max(0, bisect.bisect_right(edl_starts, x) - 1)
         return round(starts[i] + (x - edl_starts[i]), 4)
 
+    # Lưu timeline thật để qa_cut.py đối chiếu đúng (không so với thời gian EDL thô)
+    (cache / "timeline.json").write_text(json.dumps({
+        "fps": fps_tl, "total": total,
+        "segments": [{"id": seg.get("id", ""), "edl_start": e, "start": a, "dur": d}
+                     for seg, e, a, d in zip(vids, edl_starts, starts, durs)]}, ensure_ascii=False, indent=1), encoding="utf-8")
     shift = max(abs(a - b) for a, b in zip(starts, edl_starts))
     print(f"  timeline theo frame thật: lệch tối đa so với EDL {shift * 1000:.0f} ms (đã dời mốc audio/cover/overlay)", flush=True)
     for item in edl.get("audio", []) + edl.get("overlays", []):

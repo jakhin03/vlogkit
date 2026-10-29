@@ -5,6 +5,10 @@ Dùng (chạy trong thư mục project, python của venv asr: có numpy/scipy/P
       [--search 4.0]   biên độ dò lệch tiếng, giây mỗi phía (mặc định 4; đủ cho bản trôi tới ~3 s)
       [--no-overlay]   bỏ phần 3 (chậm nhất)
       [--skip-ebur]    bỏ đo loudness
+      [--timeline F]   timeline thật do render_edl.py ghi (Edit/.cache/<proxy|final>/timeline.json; mặc định tự tìm proxy rồi final).
+                       Có timeline thì ranh giới đoạn, `at` overlay/cover và thời lượng kỳ vọng đều lấy theo số frame thật của từng đoạn.
+      [--make-timeline] dựng timeline.json cho bản render HIỆN CÓ (không render lại) từ Edit/.cache/proxy/concat.txt
+                       (thứ tự đoạn = EDL video; `duration` = số frame thật / fps) rồi dùng luôn.
 
 Báo cáo: <out>/report.md + qa.json + contact sheet <out>/sheet_transitions_NN.jpg, <out>/sheet_overlays_NN.jpg.
 Không ghi gì ngoài thư mục --out. Không đụng Videos/ và Pictures/. ffmpeg chạy -threads 1 (nhẹ máy).
@@ -21,6 +25,7 @@ Bốn phần kiểm tra:
   4. CƠ BẢN: thời lượng hình vs tiếng vs EDL, độ phân giải/fps, loudness ebur128.
 """
 import argparse
+import bisect
 import json
 import re
 import subprocess
@@ -50,6 +55,10 @@ SAT_JUMP = 0.16
 LOUD_JUMP_DB = 6.0
 CLICK_ABS = 0.10   # sai phân tối thiểu (so với full-scale)
 CLICK_RATIO = 3.0
+OV_EDGE = 0.3      # bỏ đầu/cuối overlay khi so (hiệu ứng vào/ra)
+OV_ALPHA_MIN = 64  # pixel overlay có alpha >= ngưỡng này mới tính (trọng số theo alpha)
+OV_SHIFT = 3       # px (ở 960x540) dung sai chuyển động cho vòng/callout mỏng
+OV_VIS = 0.5       # điểm khớp tối thiểu của một mẫu để coi là "thấy"
 
 
 def log(*a):
@@ -86,6 +95,31 @@ def decode_audio(path, ss=None, dur=None, sr=SR):
 
 def seg_duration(seg):
     return (float(seg["out"]) - float(seg["in"])) / float(seg.get("speed", 1.0)) + float(seg.get("freeze", 0))
+
+
+def make_timeline(proj, vids, cache_dir, fps=30000 / 1001):
+    """Dựng timeline.json từ concat.txt của lần render đã có (mỗi `duration` = số frame thật của đoạn / fps)."""
+    lst = cache_dir / "concat.txt"
+    durs = [float(m) for m in re.findall(r"^duration\s+([\d.]+)", lst.read_text(encoding="utf-8"), re.M)]
+    if len(durs) != len(vids):
+        raise RuntimeError(f"concat.txt có {len(durs)} đoạn, EDL có {len(vids)}: không phải cùng một lần render")
+    segs, e, a = [], 0.0, 0.0
+    for seg, d in zip(vids, durs):
+        segs.append({"id": seg.get("id", ""), "edl_start": e, "start": a, "dur": d})
+        e += seg_duration(seg)
+        a += d
+    tl = {"fps": fps, "total": a, "segments": segs}
+    (cache_dir / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False, indent=1), encoding="utf-8")
+    return tl
+
+
+def find_timeline(proj, arg):
+    cands = [Path(arg)] if arg else [proj / "Edit" / ".cache" / k / "timeline.json" for k in ("proxy", "final")]
+    for c in cands:
+        c = c if c.is_absolute() else proj / c
+        if c.exists():
+            return c
+    return None
 
 
 def is_image(seg):
@@ -275,7 +309,7 @@ def audio_boundary_stats(a48, t, sr=48000):
             "pre_db": round(float(rms_db(pre)), 1), "post_db": round(float(rms_db(post)), 1)}
 
 
-def run_transitions(vids, starts, Y, S, D, fps, a48, cuts_off):
+def run_transitions(vids, starts, Y, S, D, fps, a48, cuts_off, durs):
     log(f"[2/4] Chuyển cảnh: {len(starts) - 1} ranh giới ...")
     rows = []
     n = len(Y)
@@ -318,8 +352,7 @@ def run_transitions(vids, starts, Y, S, D, fps, a48, cuts_off):
     frozen = []
     still = np.concatenate([[False], D[1:] < FREEZE_DIFF])
     intended = []  # [a,b) giây
-    for seg, st in zip(vids, starts):
-        dur = seg_duration(seg)
+    for seg, st, dur in zip(vids, starts, durs):
         if is_image(seg):
             intended.append((st, st + dur))
         elif float(seg.get("freeze", 0)) > 0:
@@ -406,14 +439,14 @@ def overlay_frames(path, t0, dur, rate, W, H):
     return np.frombuffer(raw[:n * W * H * 4], np.uint8).reshape(n, H, W, 4) if n else np.zeros((0, H, W, 4), np.uint8)
 
 
-def run_overlays(proj, edl, video, W, H, total):
+def run_overlays(proj, edl, video, W, H, total, remap=lambda x: float(x)):
     ovs = edl.get("overlays", [])
     log(f"[3/4] Overlay: {len(ovs)} cái ...")
-    rate, rows = 2, []
+    rate, rows = 4, []
     sw, sh = 960, 540  # so sánh ở nửa độ phân giải cho nhẹ
     for ov in ovs:
         path = proj / ov["src"]
-        at, dur = float(ov["at"]), float(ov["duration"])
+        at, dur = remap(ov["at"]), float(ov["duration"])
         row = {"id": ov.get("id", ""), "src": ov["src"], "at": at, "duration": dur, "flags": []}
         if not path.exists():
             row["flags"].append("THIẾU FILE overlay")
@@ -431,8 +464,9 @@ def run_overlays(proj, edl, video, W, H, total):
         if vis_dur < 0.2:
             rows.append(row)
             continue
-        n = max(int(vis_dur * rate), 1)
-        off = min(0.2, vis_dur / 4)
+        # bỏ 0.3 s đầu/cuối: đồ hoạ động (vòng, callout, chữ động) đang chạy hiệu ứng vào/ra
+        off = min(OV_EDGE, vis_dur / 4)
+        n = max(int((vis_dur - 2 * off) * rate), 1)
         try:
             of = overlay_frames(path, off, n / rate, rate, sw, sh)
             rf_raw = run(["ffmpeg", "-v", "error", "-threads", "1", "-ss", f"{at + off:.3f}", "-i", str(video), "-t", f"{n / rate:.3f}",
@@ -447,11 +481,25 @@ def run_overlays(proj, edl, video, W, H, total):
         scores, ts = [], []
         for k in range(m):
             a = of[k, :, :, 3]
-            msk = a > 242
-            if msk.sum() < 300:
+            msk = a > OV_ALPHA_MIN
+            if msk.sum() < 150:
                 continue
-            diff = np.abs(of[k, :, :, :3][msk].astype(np.int16) - rf[k][msk].astype(np.int16)).max(-1)
-            scores.append(float((diff < 48).mean()))
+            # vòng/callout mỏng và đang chuyển động: so màu với lân cận ±OV_SHIFT px (lấy khác biệt nhỏ nhất),
+            # dung sai nới theo độ trong (pixel mờ trộn với nền nên lệch màu nhiều hơn), điểm trọng số theo alpha
+            ys, xs = np.where(msk)
+            y0, y1 = max(ys.min() - OV_SHIFT, 0), ys.max() + OV_SHIFT + 1
+            x0, x1 = max(xs.min() - OV_SHIFT, 0), xs.max() + OV_SHIFT + 1
+            ovc = of[k, y0:y1, x0:x1, :3].astype(np.int16)
+            rfc = rf[k, y0:y1, x0:x1].astype(np.int16)
+            best = None
+            for dy in (-OV_SHIFT, 0, OV_SHIFT):
+                for dx in (-OV_SHIFT, 0, OV_SHIFT):
+                    dd = np.abs(ovc - np.roll(rfc, (dy, dx), (0, 1))).max(-1)
+                    best = dd if best is None else np.minimum(best, dd)
+            mc = msk[y0:y1, x0:x1]
+            aw = a[y0:y1, x0:x1][mc].astype(np.float32)
+            tol = 40 + 0.6 * (255 - aw)
+            scores.append(float(((best[mc] < tol) * aw).sum() / aw.sum()))
             ts.append(round(off + k / rate, 2))
         row["samples"] = len(scores)
         if not scores:
@@ -459,7 +507,7 @@ def run_overlays(proj, edl, video, W, H, total):
             rows.append(row)
             continue
         sc = np.array(scores)
-        vis = sc > 0.6
+        vis = sc > OV_VIS
         row["visible_ratio"] = round(float(vis.mean()), 2)
         row["match_mean"] = round(float(sc.mean()), 2)
         if vis.mean() < 0.5:
@@ -496,6 +544,8 @@ def main():
     ap.add_argument("--search", type=float, default=4.0)
     ap.add_argument("--no-overlay", action="store_true")
     ap.add_argument("--skip-ebur", action="store_true")
+    ap.add_argument("--timeline", default=None)
+    ap.add_argument("--make-timeline", action="store_true")
     args = ap.parse_args()
     t_start = time.time()
     proj = Path(args.project).resolve()
@@ -517,6 +567,29 @@ def main():
         starts.append(t)
         t += seg_duration(s)
     total = t
+    durs = [seg_duration(s) for s in vids]
+    remap = lambda x: float(x)
+    if args.make_timeline:
+        cd = proj / "Edit" / ".cache" / ("final" if "final" in video.name.lower() or "4k" in video.name.lower() else "proxy")
+        make_timeline(proj, vids, cd)
+        log(f"Đã ghi {cd / 'timeline.json'}")
+    tlp = find_timeline(proj, args.timeline)
+    if tlp:
+        tl = json.loads(tlp.read_text(encoding="utf-8"))
+        if len(tl["segments"]) != len(vids):
+            sys.exit(f"Lỗi: timeline {tlp} có {len(tl['segments'])} đoạn, EDL có {len(vids)}")
+        edl_starts = [x["edl_start"] for x in tl["segments"]]
+        starts = [x["start"] for x in tl["segments"]]
+        durs = [x["dur"] for x in tl["segments"]]
+        total = float(tl["total"])
+
+        def remap(x):  # giống remap của render_edl.py
+            x = float(x)
+            i = max(0, bisect.bisect_right(edl_starts, x) - 1)
+            return starts[i] + (x - edl_starts[i])
+        log(f"Timeline thật: {tlp} (lệch tối đa so với EDL thô {max(abs(a - b) for a, b in zip(starts, edl_starts)) * 1000:.0f} ms)")
+    else:
+        log("Không có timeline.json: so với thời gian EDL thô (có thể báo trôi giả ~0.3 s cuối video)")
 
     # --- cơ bản (probe)
     info = ffprobe(video)
@@ -528,7 +601,7 @@ def main():
     vdur = float(vs.get("duration") or info["format"]["duration"])
     adur = float(as_["duration"]) if as_ and as_.get("duration") else None
     basic = {"video": str(video), "res": f"{W}x{H}", "fps": round(fps, 3), "vcodec": vs["codec_name"],
-             "video_dur": round(vdur, 3), "audio_dur": adur, "edl_dur": round(total, 3), "n_segments": len(vids),
+             "video_dur": round(vdur, 3), "audio_dur": adur, "edl_dur": round(total, 3), "timeline": str(tlp) if tlp else None, "n_segments": len(vids),
              "edl_res": f"{edl['timeline']['width']}x{edl['timeline']['height']}", "edl_fps": edl["timeline"].get("fps")}
     log(f"Video {W}x{H} {fps:.3f}fps {vdur:.1f}s; EDL {total:.1f}s, {len(vids)} đoạn")
 
@@ -547,7 +620,7 @@ def main():
     # --- 2
     cuts = detect_cuts(D, fps)
     voffs = match_cuts(starts, cuts, fps)
-    rows, frozen, black_runs = run_transitions(vids, starts, Y, S, D, fps, a48, voffs)
+    rows, frozen, black_runs = run_transitions(vids, starts, Y, S, D, fps, a48, voffs, durs)
     # skew A/V: offset tiếng (+trễ) - offset hình (+trễ) tại cùng đoạn
     vo = {r["after"]: r["video_off_ms"] for r in rows if r["video_off_ms"] is not None}
     skew = []
@@ -577,7 +650,7 @@ def main():
     # --- 3
     ov_rows, sheets_ov = [], []
     if not args.no_overlay:
-        ov_rows = run_overlays(proj, edl, video, W, H, vdur)
+        ov_rows = run_overlays(proj, edl, video, W, H, vdur, remap)
         bad = [o for o in ov_rows if o["flags"]]
         if bad:
             items = []
