@@ -71,6 +71,8 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
+from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
 
@@ -91,7 +93,20 @@ COVER_FADE = 0.25    # giây hoà alpha của cover
 COVER_AUDIO_OFF = -60  # audio_gain_db <= mức này thì coi như cover câm
 
 
+def graph_to_file(cmd):
+    """Windows giới hạn dòng lệnh ~32k ký tự: filter_complex dài (nhiều audio/overlay) ghi ra file, nạp bằng `-/filter_complex`."""
+    cmd = [str(c) for c in cmd]
+    if "-filter_complex" in cmd and len(subprocess.list2cmdline(cmd)) > 30000:
+        i = cmd.index("-filter_complex")
+        fd, fpath = tempfile.mkstemp(suffix=".ffgraph")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(cmd[i + 1])
+        cmd[i:i + 2] = ["-/filter_complex", fpath]
+    return cmd
+
+
 def run(cmd, cwd=None):
+    cmd = graph_to_file(cmd)
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=cwd)
     if r.returncode != 0:
         sys.exit(f"ffmpeg lỗi:\n{' '.join(map(str, cmd))}\n{r.stderr[-2000:]}")
@@ -701,6 +716,46 @@ def main():
             "aresample=48000")
 
     # 3c. Hình: covers + overlay + phụ đề, ghép với audio đã chuẩn hoá (lớp: main < covers < overlays < subs)
+    # Pass cuối chia theo khúc thời gian: mỗi `movie=` giữ bộ giải mã ProRes 4444 riêng, 150+ lớp trong một lệnh làm
+    # ffmpeg hết RAM và chết không báo lỗi. Mỗi khúc chỉ nạp lớp của khúc đó; cắt ở chỗ không có lớp nào đang hiện,
+    # đúng lưới frame, rồi nối các khúc (copy) và ghép audio.
+    fps_f = float(Fraction(PROFILES[prof]["fps"] or "60000/1001"))
+    ovs = [ov for ov in edl.get("overlays", []) if prof != "vertical" or ov.get("vertical", False)]
+    spans = sorted([(float(cv["at"]), float(cv["at"]) + seg_duration(cv)) for cv, _ in covers] +
+                   [(float(ov["at"]), float(ov["at"]) + float(ov["duration"])) for ov in ovs])
+    cuts, cnt, busy_end = [0.0], 0, 0.0
+    for a, b in spans:
+        if cnt >= CHUNK_LAYERS and a > busy_end + 0.1:
+            cuts.append(round((a + busy_end) / 2 * fps_f) / fps_f)  # giữa khoảng trống, đúng lưới frame
+            cnt = 0
+        cnt, busy_end = cnt + 1, max(busy_end, b)
+    cuts.append(total)
+    parts = []
+    for k in range(len(cuts) - 1):
+        c0, c1 = cuts[k], cuts[k + 1]
+        nfr = round(c1 * fps_f) - round(c0 * fps_f)
+        part = cache / f"final_part{k:02d}.mp4"
+        final_chunk(proj, args, prof, joined, covers, ovs, c0, c1, nfr, part)
+        parts.append(part)
+        print(f"  pass cuối: khúc {k + 1}/{len(cuts) - 1} ({c0:.1f}–{c1:.1f}s) xong")
+    plist = cache / "final_parts.txt"
+    plist.write_text("".join(f"file '{p.as_posix()}'\n" for p in parts), encoding="utf-8")
+    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(plist), "-i", str(mix),
+           "-map", "0:v", "-c:v", "copy", "-map", "1:a", "-af", loud, "-c:a", "aac", "-b:a", "320k", "-ar", "48000",
+           "-t", f"{total:.3f}", "-movflags", "+faststart", str(out)]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=proj)
+    if r.returncode != 0:
+        sys.exit(f"ffmpeg lỗi khi nối pass cuối (mã {r.returncode}):\n{r.stderr[-2000:]}")
+    print(f"Xong: {out}  ({total / 60:.1f} phút, {len(segs)} đoạn, loudness gốc {m['input_i']} LUFS → -14)")
+
+
+CHUNK_LAYERS = 30  # số cover/overlay tối đa mỗi khúc của pass cuối
+
+
+def final_chunk(proj, args, prof, joined, covers, ovs, c0, c1, nfr, part):
+    """Một khúc [c0, c1) của pass cuối: nền + cover + overlay + phụ đề (chỉ hình). Thời gian trong khúc tính từ 0."""
+    W, H = PROFILES[prof]["w"], PROFILES[prof]["h"]
+
     # Cover/overlay nạp bằng filter `movie=` chứ không qua `-i`: với ffmpeg 9, input `-i` có timestamp dời xa
     # (setpts/itsoffset hàng trăm giây) bị bộ lập lịch đọc lệch nhịp nền -> overlay chỉ hiện ~0.5 s rồi mất.
     def movie(p):
@@ -708,10 +763,13 @@ def main():
         rel = rel.replace("\\", "\\\\").replace("'", "\\'").replace(":", "\\:")
         return f"movie='{rel}'"
 
-    vin, vfc, vlabel, n = ["-i", str(joined)], [], "0:v", 1
+    vin, vfc, vlabel, n = ["-ss", f"{c0:.6f}", "-i", str(joined)], [], "0:v", 1
     pix = PROFILES[prof]["pix"]
     for cv, cpath in covers:
         at, dur = float(cv["at"]), seg_duration(cv)
+        if not (c0 <= at < c1):
+            continue
+        at = round(at - c0, 6)
         fi, fo = cv.get("transition_in") == "fade", cv.get("transition_out") == "fade"
         chain = movie(cpath) + ","
         if fi or fo:  # hoà alpha với hình bên dưới
@@ -725,10 +783,11 @@ def main():
         ofmt = "yuv420p10" if pix == "yuv420p10le" else "yuv420"
         vfc.append(f"[{vlabel}][cv{n}]overlay=format={ofmt}:eof_action=pass:enable='between(t,{at},{at + dur})'[v{n}]")
         vlabel, n = f"v{n}", n + 1
-    for ov in edl.get("overlays", []):
-        if prof == "vertical" and not ov.get("vertical", False):
-            continue
+    for ov in ovs:
         at = float(ov["at"])
+        if not (c0 <= at < c1):
+            continue
+        at = round(at - c0, 6)
         vfc.append(f"{movie(proj / ov['src'])},scale={W}:{H},setpts=PTS-STARTPTS+{at}/TB[ov{n}]")
         vfc.append(f"[{vlabel}][ov{n}]overlay=eof_action=pass:enable='between(t,{at},{at + float(ov['duration'])})'[v{n}]")
         vlabel, n = f"v{n}", n + 1
@@ -740,22 +799,19 @@ def main():
         size = 13 if prof == "vertical" else 15  # theo hệ toạ độ 288px của libass
         style = (f"FontName=Be Vietnam Pro,FontSize={size},Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,"
                  f"BorderStyle=1,Outline=1.6,Shadow=0.8,MarginV={40 if prof == 'vertical' else 22}")
-        vfc.append(f"[{vlabel}]subtitles={Path(subs).as_posix()}:fontsdir='{fonts}':force_style='{style}'[vs]")
+        # phụ đề theo giờ timeline: dời PTS về giờ tuyệt đối rồi trả lại
+        vfc.append(f"[{vlabel}]setpts=PTS+{c0:.6f}/TB,subtitles={Path(subs).as_posix()}:fontsdir='{fonts}':"
+                   f"force_style='{style}',setpts=PTS-STARTPTS[vs]")
         vlabel = "vs"
-    vin += ["-i", str(mix)]
     cmd = ["ffmpeg", "-v", "error", "-y"] + vin
     if vfc:
         cmd += ["-filter_complex", ";".join(vfc), "-map", f"[{vlabel}]"]
-        cmd += PROFILES[prof]["venc"] or final_encoder()
-        cmd += ["-pix_fmt", PROFILES[prof]["pix"]]
     else:
-        cmd += ["-map", "0:v", "-c:v", "copy"]
-    cmd += ["-map", "1:a", "-af", loud, "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-t", f"{total:.3f}",
-            "-movflags", "+faststart", str(out)]
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=proj)
+        cmd += ["-map", "0:v"]
+    cmd += (PROFILES[prof]["venc"] or final_encoder()) + ["-pix_fmt", pix, "-frames:v", str(nfr), "-an", str(part)]
+    r = subprocess.run(graph_to_file(cmd), capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=proj)
     if r.returncode != 0:
-        sys.exit(f"ffmpeg lỗi ở pass cuối:\n{r.stderr[-2000:]}")
-    print(f"Xong: {out}  ({total / 60:.1f} phút, {len(segs)} đoạn, loudness gốc {m['input_i']} LUFS → -14)")
+        sys.exit(f"ffmpeg lỗi ở pass cuối, khúc {c0:.1f}–{c1:.1f}s (mã {r.returncode}):\n{r.stderr[-2000:]}")
 
 
 if __name__ == "__main__":
