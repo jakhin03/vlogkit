@@ -66,6 +66,7 @@ Cách làm:
   4. Pass cuối: covers, overlay (`overlays`, ProRes alpha), phụ đề, ghép audio.
 """
 import argparse
+import bisect
 import hashlib
 import json
 import os
@@ -484,18 +485,26 @@ def render_cover(proj, cv, prof, cache, grade_default):
     return render_segment(proj, e, prof, cache, grade_default)
 
 
-def build_dialog(segs, vids, out):
+def frame_count(path):
+    """Số frame hình thật của một đoạn trung gian (đếm gói, không giải mã)."""
+    o = run(["ffprobe", "-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries",
+             "stream=nb_read_packets", "-of", "csv=p=0", str(path)])
+    return int(o.split()[0].strip(","))
+
+
+def build_dialog(segs, durs, out):
     """Ghép audio các đoạn thành dialog.wav (s16 stereo 48 kHz) dài chính xác theo timeline.
     Mỗi đoạn được giải mã riêng rồi cắt/đệm câm đúng số mẫu = round(end*48000) - round(start*48000) (làm tròn theo mốc
-    cộng dồn nên không tích lỗi), nhờ đó tiếng khớp hình ở mọi đoạn, không phụ thuộc priming/padding của AAC."""
+    cộng dồn nên không tích lỗi), nhờ đó tiếng khớp hình ở mọi đoạn, không phụ thuộc priming/padding của AAC.
+    `durs` = thời lượng HÌNH thật của từng đoạn (số frame / fps)."""
     import wave
     t, pos = 0.0, 0
     with wave.open(str(out), "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(48000)
-        for path, sg in zip(segs, vids):
-            t += seg_duration(sg)
+        for path, d in zip(segs, durs):
+            t += d
             n = round(t * 48000) - pos
             pos += n
             r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-map", "0:a:0", "-ac", "2", "-ar", "48000",
@@ -615,18 +624,37 @@ def main():
         covers.append((cv, render_cover(proj, cv, prof, cache, grade_default)))
         print(f"  cover {cv.get('id', '')} at {float(cv['at']):.2f}s", flush=True)
 
+    # 1b. Timeline thật theo số frame: mỗi đoạn làm tròn frame riêng nên lệch lưới ±1 frame, cộng dồn tới ~10 frame
+    # (hình trễ ~0.3 s so với tiếng/overlay cuối video). Lấy thời lượng thật từng đoạn, dời mọi mốc `at` (audio, cover,
+    # overlay) theo đoạn chứa nó -> tiếng, nhạc, SFX, overlay bám đúng hình.
+    fps_tl = float(Fraction(PROFILES[prof]["fps"] or "60000/1001"))
+    durs = [frame_count(p) / fps_tl for p in segs]
+    edl_starts, starts = starts, [sum(durs[:i]) for i in range(len(durs))]
+    total = sum(durs)
+
+    def remap(x):
+        x = float(x)
+        i = max(0, bisect.bisect_right(edl_starts, x) - 1)
+        return round(starts[i] + (x - edl_starts[i]), 4)
+
+    shift = max(abs(a - b) for a, b in zip(starts, edl_starts))
+    print(f"  timeline theo frame thật: lệch tối đa so với EDL {shift * 1000:.0f} ms (đã dời mốc audio/cover/overlay)", flush=True)
+    for item in edl.get("audio", []) + edl.get("overlays", []):
+        item["at"] = remap(item["at"])
+    for cv, _ in covers:
+        cv["at"] = remap(cv["at"])
+
     # 2. Nối
     lst = cache / "concat.txt"
-    # `duration` ép mỗi đoạn chiếm đúng seg_duration trên timeline: nếu không, concat dùng độ dài thật của file
-    # (làm tròn lên frame/gói AAC, +0..30 ms mỗi đoạn) nên hình + thoại trôi dần so với overlay, nhạc, SFX neo theo EDL.
-    lst.write_text("".join(f"file '{p.as_posix()}'\nduration {seg_duration(sg):.6f}\n" for p, sg in zip(segs, vids)),
+    # `duration` = thời lượng thật của từng file (đúng số frame), concat không chồng/thiếu frame.
+    lst.write_text("".join(f"file '{p.as_posix()}'\nduration {d:.6f}\n" for p, d in zip(segs, durs)),
                    encoding="utf-8")
     joined = cache / "joined.mp4"
     # Chỉ copy HÌNH. Audio AAC nối bằng concat copy bị lệch: mỗi file mang thêm priming/padding (~30 ms) nên khi giải mã
     # liền mạch, tiếng dài hơn hình ~30 ms mỗi đoạn và trôi dần (156 đoạn -> lệch ~4.6 s). Tiếng làm riêng ở dialog.wav.
     run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-map", "0:v:0", "-c", "copy",
          "-an", str(joined)])
-    dialog = build_dialog(segs, vids, cache / "dialog.wav")
+    dialog = build_dialog(segs, durs, cache / "dialog.wav")
 
     # 3. Overlay + mix audio + loudnorm
     default_out = {"proxy": proj / "Edit" / "rough_cut.mp4",
@@ -737,7 +765,7 @@ def main():
         part = cache / f"final_part{k:02d}.mp4"
         final_chunk(proj, args, prof, joined, covers, ovs, c0, c1, nfr, part)
         parts.append(part)
-        print(f"  pass cuối: khúc {k + 1}/{len(cuts) - 1} ({c0:.1f}–{c1:.1f}s) xong")
+        print(f"  pass cuối: khúc {k + 1}/{len(cuts) - 1} ({c0:.1f}–{c1:.1f}s) xong", flush=True)
     plist = cache / "final_parts.txt"
     plist.write_text("".join(f"file '{p.as_posix()}'\n" for p in parts), encoding="utf-8")
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(plist), "-i", str(mix),
