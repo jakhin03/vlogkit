@@ -593,6 +593,8 @@ def main():
     ap.add_argument("--vertical", action="store_true")
     ap.add_argument("--out", default=None)
     ap.add_argument("--project", default=".")
+    ap.add_argument("--audio-only", action="store_true",
+                    help="chỉ làm lại tiếng (nhạc/SFX/thoại) và ghép vào hình của file xuất đã có; dùng khi hình không đổi")
     ap.add_argument("--subs", nargs="?", const="Edit/subs.srt", default=None,
                     help="đốt phụ đề vào hình (mặc định Edit/subs.srt, hoặc trường `subtitles` trong EDL)")
     args = ap.parse_args()
@@ -753,6 +755,17 @@ def main():
     loud = (f"loudnorm=I=-14:TP=-1:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:"
             f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,"
             "aresample=48000")
+
+    if args.audio_only:  # hình giữ nguyên (copy), chỉ thay tiếng — tiết kiệm cả pass cuối
+        if not out.exists():
+            sys.exit(f"--audio-only cần file xuất đã có: {out}")
+        tmp = out.with_name(out.stem + ".audio_tmp" + out.suffix)
+        run(["ffmpeg", "-v", "error", "-y", "-i", str(out), "-i", str(mix), "-map", "0:v", "-c:v", "copy", "-map", "1:a",
+             "-af", loud, "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-t", f"{total:.3f}", "-movflags", "+faststart",
+             str(tmp)])
+        os.replace(tmp, out)
+        print(f"Xong (chỉ tiếng): {out}  (loudness gốc {m['input_i']} LUFS → -14)")
+        return
 
     # 3c. Hình: covers + overlay + phụ đề, ghép với audio đã chuẩn hoá (lớp: main < covers < overlays < subs)
     # Pass cuối chia theo khúc thời gian: mỗi `movie=` giữ bộ giải mã ProRes 4444 riêng, 150+ lớp trong một lệnh làm
