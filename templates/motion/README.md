@@ -1,7 +1,7 @@
 # Thư viện motion template (từ vlog Hòa Bình 2026)
 
-Source: `C:\VlogKit\motion\hoa-binh-2026\compositions\*.html` (khung thiết kế 1920x1080, `vlog motion batch` tự render landscape-4k, ProRes 4444 alpha, 30 fps).
-Style theo `Edit\style.md` (Be Vietnam Pro Black, viền ink, bóng cứng, sun/orange/teal/red). Mẫu test: `Motion\v5\test_*.mov`. Contact sheet: `Edit\_v5\motion_templates.jpg`. Jobs test: `Edit\_v5\motion_test_jobs.json`.
+Nguồn: `templates\motion\compositions\*.html`; `vlog new` chép vào `C:\VlogKit\motion\<slug>\compositions\` (khung thiết kế 1920x1080, `vlog motion batch` tự render landscape-4k, ProRes 4444 alpha, 30 fps).
+Style gốc: Be Vietnam Pro Black, viền ink, bóng cứng, màu sun/orange/teal/red. Mỗi job = `{comp, out, vars}` trong `Edit\motion_jobs.json` của project. Phần dưới là tài liệu từng template (ví dụ lấy từ project Hòa Bình).
 
 ## Cách hoạt động của `vlog motion batch`
 Mỗi mục trong `motion_jobs.json`: `{"comp": "<tên file không .html>", "out": "v5/xxx.mov", "vars": {...}}`. `vars` được ghi ra JSON và truyền bằng `--variables-file`, composition đọc qua `window.__hyperframes.getVariables()`. Số/chuỗi dùng nguyên; mảng/đối tượng có thể truyền là mảng JSON thật hoặc chuỗi JSON (template nào cũng tự parse cả hai). Nên dùng **chuỗi JSON** nếu mảng chỉ có 1 phần tử (PowerShell 5.1 có thể làm phẳng).
