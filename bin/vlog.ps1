@@ -100,6 +100,11 @@ function Invoke-New([string]$Path, [string]$Name) {
         # Skill HyperFrames đã có qua plugin hyperframes@hyperframes, không cho init chép thêm bản trùng
         $env:HYPERFRAMES_SKIP_SKILLS = "1"
         try { hyperframes init $slug --example blank --resolution landscape-4k --non-interactive | Out-Null } finally { Pop-Location }
+        # Thư viện template dùng lại (meme, callout, bản đồ hành trình, thẻ cầu thủ...): templates\motion\README.md
+        foreach ($sub in "compositions", "assets") {
+            $src = Join-Path $Kit "templates\motion\$sub"
+            if (Test-Path $src) { Copy-Item $src -Destination $motion -Recurse -Force }
+        }
     }
     [ordered]@{ name = $Name; slug = $slug; motion = $motion; created = (Get-Date).ToString("s") } |
         ConvertTo-Json | Set-Content (Join-Path $proj ".vlogkit.json") -Encoding UTF8

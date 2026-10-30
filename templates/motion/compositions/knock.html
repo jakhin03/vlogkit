@@ -1,0 +1,108 @@
+<!-- KNOCK (v5 C1): "CỐC!" x3 nảy theo từng tiếng gõ, vụ nổ comic phía sau, rung khung mỗi nhịp. 3.2 s.
+     Đặt overlay at = (thời điểm tiếng gõ đầu tiên trong video) - t1. -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"text","type":"string","label":"Chữ nhịp 1-2","default":"CỐC!"},
+    {"id":"text3","type":"string","label":"Chữ nhịp 3 (mạnh nhất)","default":"CỐC!!"},
+    {"id":"t1","type":"number","label":"Giây tiếng gõ 1","default":0.3},
+    {"id":"t2","type":"number","label":"Giây tiếng gõ 2","default":0.85},
+    {"id":"t3","type":"number","label":"Giây tiếng gõ 3","default":1.4},
+    {"id":"x","type":"number","label":"Tâm x (khung 1920)","default":960},
+    {"id":"y","type":"number","label":"Tâm y (khung 1080)","default":430},
+    {"id":"scale","type":"number","label":"Cỡ chung (1 = mặc định)","default":1},
+    {"id":"sub","type":"string","label":"Dòng phụ cuối (tuỳ chọn)","default":""}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --orange: #ff7a1a; --red: #e5342b; --ink: #141414; --white: #fff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #shake { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      .k { position: absolute; width: 0; height: 0; }
+      .k svg { position: absolute; left: -300px; top: -300px; width: 600px; height: 600px; overflow: visible; }
+      .k .tx { position: absolute; left: -400px; top: -90px; width: 800px; text-align: center; font-weight: 900; line-height: 1; color: var(--white); -webkit-text-stroke: 18px var(--ink); paint-order: stroke fill; text-shadow: 0 8px 0 var(--ink); white-space: nowrap; }
+      #sub { position: absolute; left: 0; width: 1920px; text-align: center; font-weight: 900; font-size: 54px; color: var(--ink); }
+      #sub span { display: inline-block; background: var(--sun); border: 6px solid var(--ink); box-shadow: 9px 9px 0 var(--ink); padding: 8px 28px 12px; transform: rotate(-2deg); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="knock" data-width="1920" data-height="1080" data-start="0" data-duration="3.2" data-layout-allow-overflow>
+      <div id="k-clip" class="clip" data-start="0" data-duration="3.2" data-track-index="0" data-track-kind="graphics">
+        <div id="shake"></div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      function num(a, d) { a = Number(a); return isFinite(a) ? a : d; }
+      var X = num(v.x, 960), Y = num(v.y, 430), S = num(v.scale, 1);
+      var T = [num(v.t1, 0.3), num(v.t2, 0.85), num(v.t3, 1.4)];
+      var TXT = [v.text || "CỐC!", v.text || "CỐC!", v.text3 || "CỐC!!"];
+      var shake = document.getElementById("shake");
+      // mỗi nhịp: lệch vị trí, cỡ chữ, màu nổ, độ nghiêng
+      var CFG = [
+        { dx: -560, dy: 80, fs: 150, fill: "#ffd23f", rot: -9, spikes: 12 },
+        { dx: -20, dy: -90, fs: 170, fill: "#ff7a1a", rot: 6, spikes: 14 },
+        { dx: 520, dy: 70, fs: 235, fill: "#e5342b", rot: -5, spikes: 16 }
+      ];
+      function star(spikes, ro, ri) {
+        var pts = [], n = spikes * 2;
+        for (var i = 0; i < n; i++) {
+          var a = (Math.PI * 2 * i) / n - Math.PI / 2;
+          var jitter = (i % 4 === 1 ? 0.88 : 1);
+          var r = (i % 2 ? ri : ro * jitter);
+          pts.push((300 + Math.cos(a) * r).toFixed(1) + "," + (300 + Math.sin(a) * r).toFixed(1));
+        }
+        return pts.join(" ");
+      }
+      var tl = gsap.timeline({ paused: true });
+      CFG.forEach(function (c, i) {
+        var g = document.createElement("div");
+        g.className = "k"; g.id = "k" + i;
+        g.style.left = (X + c.dx * S) + "px"; g.style.top = (Y + c.dy * S) + "px";
+        var ro = 150 + c.fs * 0.52, ri = ro * 0.64;
+        var rays = "";
+        for (var r = 0; r < 8; r++) {
+          var a = (Math.PI * 2 * r) / 8 + 0.2, r1 = ro + 18, r2 = ro + 62;
+          rays += '<line x1="' + (300 + Math.cos(a) * r1).toFixed(1) + '" y1="' + (300 + Math.sin(a) * r1).toFixed(1) + '" x2="' + (300 + Math.cos(a) * r2).toFixed(1) + '" y2="' + (300 + Math.sin(a) * r2).toFixed(1) + '" stroke="#141414" stroke-width="14" stroke-linecap="round"/>';
+        }
+        g.innerHTML = '<svg viewBox="0 0 600 600"><g class="rays">' + rays + '</g><polygon class="burst" points="' + star(c.spikes, ro, ri) + '" fill="' + c.fill + '" stroke="#141414" stroke-width="14" stroke-linejoin="round"/></svg><div class="tx" style="font-size:' + c.fs + 'px;top:-' + (c.fs * 0.5) + 'px">' + TXT[i] + '</div>';
+        shake.appendChild(g);
+        var t = T[i];
+        gsap.set(g, { scale: 0, rotation: c.rot * 2, opacity: 0, transformOrigin: "0px 0px" });
+        gsap.set(g.querySelector(".rays"), { opacity: 0, transformOrigin: "300px 300px", scale: 0.6 });
+        gsap.set(g.querySelector(".tx"), { transformOrigin: "400px 50%" });
+        tl.to(g, { scale: S * 1.28, opacity: 1, rotation: c.rot, duration: 0.09, ease: "power3.out" }, t);
+        tl.to(g, { scale: S, duration: 0.14, ease: "back.out(3)" }, t + 0.09);
+        tl.to(g.querySelector(".rays"), { opacity: 1, scale: 1, duration: 0.08, ease: "power2.out" }, t);
+        tl.to(g.querySelector(".rays"), { opacity: 0, duration: 0.2 }, t + 0.18);
+        // sau cú gõ: nhún nhẹ để không đứng chết
+        tl.to(g, { rotation: c.rot + (i % 2 ? -2.5 : 2.5), duration: 0.5, ease: "sine.inOut" }, t + 0.25);
+        // cú nảy của chữ cho thấy lực gõ
+        tl.fromTo(g.querySelector(".tx"), { y: -14 }, { y: 0, duration: 0.18, ease: "bounce.out" }, t + 0.05);
+        // rung cả lớp (camera-shake feel), mạnh dần
+        var amp = 10 + i * 8;
+        for (var k = 0; k < 5; k++) {
+          tl.to(shake, { x: (k % 2 ? 1 : -1) * amp * (1 - k / 5), y: (k % 2 ? -1 : 1) * amp * 0.6 * (1 - k / 5), duration: 0.035, ease: "none" }, t + k * 0.035);
+        }
+        tl.to(shake, { x: 0, y: 0, duration: 0.04 }, t + 0.18);
+      });
+      if (v.sub) {
+        var s = document.createElement("div"); s.id = "sub"; s.style.top = (Y + 250 * S + 60) + "px";
+        s.innerHTML = "<span></span>"; s.firstChild.textContent = v.sub; shake.appendChild(s);
+        gsap.set(s, { opacity: 0, scale: 0.6 });
+        tl.to(s, { opacity: 1, scale: 1, duration: 0.18, ease: "back.out(2.4)" }, T[2] + 0.35);
+      }
+      tl.to(shake, { opacity: 0, scale: 0.94, transformOrigin: "50% 50%", duration: 0.22, ease: "power2.in" }, 2.95);
+      window.__timelines["knock"] = tl;
+    </script>
+  </body>
+</html>

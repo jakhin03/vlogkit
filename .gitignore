@@ -1,7 +1,7 @@
-venvs/
-models/
-motion/
-sfx-library/
+/venvs/
+/models/
+/motion/
+/sfx-library/
 config.json
 __pycache__/
 *.log

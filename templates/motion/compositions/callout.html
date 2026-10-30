@@ -1,0 +1,166 @@
+<!-- Callout: khoanh tròn / mũi tên chỉ vào điểm (x, y) trong khung 1920x1080, kèm nhãn; tự đảo phía khi sát mép. 3 s -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"x","type":"number","label":"Toạ độ x (px, khung 1920)","default":960},
+    {"id":"y","type":"number","label":"Toạ độ y (px, khung 1080)","default":540},
+    {"id":"r","type":"number","label":"Bán kính vòng","default":90},
+    {"id":"shape","type":"enum","label":"Hình","default":"circle","options":[{"value":"circle","label":"Khoanh tròn"},{"value":"arrow","label":"Mũi tên"},{"value":"both","label":"Cả hai"}]},
+    {"id":"text","type":"string","label":"Nhãn","default":"Canh cá – đặc sản Hải Dương"},
+    {"id":"sub","type":"string","label":"Dòng phụ","default":""},
+    {"id":"color","type":"enum","label":"Màu","default":"sun","options":[{"value":"sun","label":"Vàng"},{"value":"red","label":"Đỏ"},{"value":"teal","label":"Xanh"}]},
+    {"id":"side","type":"enum","label":"Phía đặt nhãn","default":"auto","options":[{"value":"auto","label":"Tự động"},{"value":"left","label":"Trái"},{"value":"right","label":"Phải"},{"value":"top","label":"Trên"},{"value":"bottom","label":"Dưới"}]}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --teal: #12b5a6; --red: #e5342b; --ink: #141414; --white: #ffffff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #c-svg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
+      #c-label { position: absolute; display: flex; flex-direction: column; gap: 8px; transform-origin: 50% 50%; }
+      #c-text { display: inline-block; background: var(--sun); color: var(--ink); font-weight: 900; font-size: 54px; line-height: 1.12; padding: 12px 28px 16px; border: 6px solid var(--ink); box-shadow: 9px 9px 0 var(--ink); max-width: 900px; }
+      #c-sub { display: inline-block; background: var(--ink); color: var(--white); font-weight: 700; font-size: 30px; padding: 6px 18px; max-width: 900px; align-self: flex-start; }
+      #c-label.red #c-text { background: var(--red); color: var(--white); }
+      #c-label.teal #c-text { background: var(--teal); color: var(--white); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="callout" data-width="1920" data-height="1080" data-start="0" data-duration="3" data-layout-allow-overflow>
+      <div id="c-clip" class="clip" data-start="0" data-duration="3" data-track-index="0" data-track-kind="graphics">
+        <svg id="c-svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+          <g id="c-g" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path id="c-ring-ink" pathLength="1" stroke="#141414" stroke-width="20" />
+            <path id="c-ring" pathLength="1" stroke-width="11" />
+            <path id="c-line-ink" pathLength="1" stroke="#141414" stroke-width="20" />
+            <path id="c-line" pathLength="1" stroke-width="11" />
+            <polygon id="c-head-ink" fill="#141414" stroke="#141414" stroke-width="12" />
+            <polygon id="c-head" stroke="none" />
+          </g>
+        </svg>
+        <div id="c-label"><div id="c-text"></div><div id="c-sub"></div></div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      var X = Number(v.x); if (!isFinite(X)) X = 960;
+      var Y = Number(v.y); if (!isFinite(Y)) Y = 540;
+      var R = Number(v.r); if (!isFinite(R) || R <= 0) R = 90;
+      var shape = v.shape || "circle";
+      var colorName = v.color || "sun"; if (colorName === "yellow") colorName = "sun";
+      // track: danh sách keyframe [{t,x,y,r?}] hoặc [[t,x,y,r?]] (chuỗi JSON hoặc mảng); rỗng thì dùng x,y tĩnh
+      var track = v.track;
+      if (typeof track === "string") { try { track = JSON.parse(track); } catch (e) { track = null; } }
+      track = (Array.isArray(track) ? track : []).map(function (k) {
+        return Array.isArray(k) ? { t: +k[0], x: +k[1], y: +k[2], r: k.length > 3 ? +k[3] : null } : { t: +k.t, x: +k.x, y: +k.y, r: (k.r === undefined ? null : +k.r) };
+      }).filter(function (k) { return isFinite(k.t) && isFinite(k.x) && isFinite(k.y); }).sort(function (a, b) { return a.t - b.t; });
+      if (track.length) { X = track[0].x; Y = track[0].y; if (track[0].r) R = track[0].r; }
+      var COL = { sun: "#ffd23f", red: "#e5342b", teal: "#12b5a6" }[colorName] || "#ffd23f";
+      var text = v.text || ""; var sub = v.sub || "";
+      var label = document.getElementById("c-label");
+      label.className = colorName;
+      document.getElementById("c-text").textContent = text;
+      if (sub) document.getElementById("c-sub").textContent = sub; else document.getElementById("c-sub").style.display = "none";
+
+      // Chọn phía đặt nhãn, tự đảo nếu không đủ chỗ (ước lượng bề rộng nhãn)
+      var estW = Math.min(900, Math.max(text.length * 33, sub.length * 18) + 80);
+      var gapR = (shape === "arrow") ? 18 : R + 12;
+      var ARROW = (shape === "circle") ? 0 : 150;
+      var reach = gapR + ARROW + 12;
+      var side = v.side || v.label_pos || "auto";
+      function fits(s) {
+        if (s === "right") return X + reach + estW < 1880;
+        if (s === "left") return X - reach - estW > 40;
+        if (s === "top") return Y - reach - 130 > 30;
+        return Y + reach + 130 < 1050;
+      }
+      var opp = { left: "right", right: "left", top: "bottom", bottom: "top" };
+      if (side === "auto") side = (X < 960) ? "right" : "left";
+      if (!fits(side) && fits(opp[side])) side = opp[side];
+      else if (!fits(side)) { var alt = ["right", "left", "bottom", "top"].filter(fits); if (alt.length) side = alt[0]; }
+
+      var D = { right: [1, -0.3], left: [-1, -0.3], top: [0, -1], bottom: [0, 1] }[side];
+      var dl = Math.sqrt(D[0] * D[0] + D[1] * D[1]); D = [D[0] / dl, D[1] / dl];
+      var hasRing = shape !== "arrow", hasArrow = shape !== "circle";
+
+      // vòng: ellipse hơi méo, đuôi chồng nhẹ cho giống vẽ tay
+      var ring = document.getElementById("c-ring"), ringInk = document.getElementById("c-ring-ink");
+      if (hasRing) {
+        var rx = R * 1.08, ry = R * 0.94, a0 = -Math.PI / 2 - 0.25, a1 = a0 + Math.PI * 2 + 0.55, pts = [];
+        for (var i = 0; i <= 64; i++) { var a = a0 + (a1 - a0) * i / 64; var k = 1 + 0.05 * (i / 64); pts.push((X + Math.cos(a) * rx * k).toFixed(1) + " " + (Y + Math.sin(a) * ry * k).toFixed(1)); }
+        var d = "M" + pts.join(" L");
+        ring.setAttribute("d", d); ringInk.setAttribute("d", d);
+        ring.setAttribute("stroke", COL);
+      } else { ring.style.display = "none"; ringInk.style.display = "none"; }
+
+      var tailDist = gapR + ARROW;
+      var tail = [X + D[0] * tailDist, Y + D[1] * tailDist];
+      var line = document.getElementById("c-line"), lineInk = document.getElementById("c-line-ink");
+      var head = document.getElementById("c-head"), headInk = document.getElementById("c-head-ink");
+      if (hasArrow) {
+        var tipD = hasRing ? R + 4 : 14;
+        var tp = [X + D[0] * tipD, Y + D[1] * tipD];
+        var mid = [(tp[0] + tail[0]) / 2 - D[1] * 22, (tp[1] + tail[1]) / 2 + D[0] * 22];
+        var base = [tp[0] + D[0] * 34, tp[1] + D[1] * 34];
+        var dd = "M" + tail[0].toFixed(1) + " " + tail[1].toFixed(1) + " Q" + mid[0].toFixed(1) + " " + mid[1].toFixed(1) + " " + base[0].toFixed(1) + " " + base[1].toFixed(1);
+        line.setAttribute("d", dd); lineInk.setAttribute("d", dd); line.setAttribute("stroke", COL);
+        var px = -D[1], py = D[0];
+        var pts2 = tp[0].toFixed(1) + "," + tp[1].toFixed(1) + " " + (base[0] + px * 24).toFixed(1) + "," + (base[1] + py * 24).toFixed(1) + " " + (base[0] - px * 24).toFixed(1) + "," + (base[1] - py * 24).toFixed(1);
+        head.setAttribute("points", pts2); headInk.setAttribute("points", pts2); head.setAttribute("fill", COL);
+      } else { ["c-line", "c-line-ink", "c-head", "c-head-ink"].forEach(function (id) { document.getElementById(id).style.display = "none"; }); }
+
+      // đặt nhãn tại đuôi mũi tên (hoặc cạnh vòng)
+      var ax = tail[0], ay = tail[1], gap = 10;
+      if (!hasArrow) { ax = X + D[0] * (R + 16); ay = Y + D[1] * (R + 16); }
+      var css = label.style;
+      if (side === "right") { css.left = (ax + gap) + "px"; css.top = Math.max(110, Math.min(970, ay)) + "px"; css.transform = "translateY(-50%)"; css.alignItems = "flex-start"; }
+      else if (side === "left") { css.right = (1920 - ax + gap) + "px"; css.top = Math.max(110, Math.min(970, ay)) + "px"; css.transform = "translateY(-50%)"; css.alignItems = "flex-end"; }
+      else {
+        var cx = Math.max(480, Math.min(1440, ax));
+        css.left = (cx - 480) + "px"; css.width = "960px"; css.alignItems = "center";
+        if (side === "top") { css.bottom = (1080 - ay + gap) + "px"; } else { css.top = (ay + gap) + "px"; }
+      }
+      if (side === "left") document.getElementById("c-sub").style.alignSelf = "flex-end";
+      if (side === "top" || side === "bottom") document.getElementById("c-sub").style.alignSelf = "center";
+
+      var tl = gsap.timeline({ paused: true });
+      ["#c-ring", "#c-ring-ink", "#c-line", "#c-line-ink"].forEach(function (id) { gsap.set(id, { strokeDasharray: 1, strokeDashoffset: 1 }); });
+      gsap.set(["#c-head", "#c-head-ink"], { opacity: 0 });
+      gsap.set(label, { opacity: 0, scale: 0.6, rotation: -3 });
+      var t = 0.05;
+      if (hasRing) { tl.to(["#c-ring", "#c-ring-ink"], { strokeDashoffset: 0, duration: 0.55, ease: "power2.inOut" }, t); t += 0.4; }
+      if (hasArrow) {
+        tl.to(["#c-line", "#c-line-ink"], { strokeDashoffset: 0, duration: 0.35, ease: "power2.out" }, t);
+        tl.to(["#c-head", "#c-head-ink"], { opacity: 1, duration: 0.08 }, t + 0.3);
+        t += 0.3;
+      }
+      tl.to(label, { opacity: 1, scale: 1.06, duration: 0.14, ease: "power2.out" }, t);
+      tl.to(label, { scale: 1, duration: 0.1, ease: "power1.inOut" }, t + 0.14);
+      tl.to(label, { rotation: -2, duration: 1.8, ease: "sine.inOut" }, t + 0.1);
+      // bám theo vật thể: tịnh tiến cả vòng/mũi tên và nhãn theo keyframe, nội suy tuyến tính
+      if (track.length > 1) {
+        var pr = { dx: 0, dy: 0, s: 1 }, gEl = document.getElementById("c-g");
+        var R0 = R;
+        var apply = function () {
+          var tr = "translate(" + pr.dx.toFixed(2) + "px," + pr.dy.toFixed(2) + "px)";
+          gEl.style.transform = tr;
+          label.style.translate = pr.dx.toFixed(2) + "px " + pr.dy.toFixed(2) + "px";
+          if (hasRing) { var rs = "scale(" + pr.s.toFixed(4) + ")"; [ring, ringInk].forEach(function (e) { e.style.transformOrigin = X + "px " + Y + "px"; e.style.transform = rs; }); }
+        };
+        for (var q = 1; q < track.length; q++) {
+          var a = track[q - 1], b = track[q];
+          tl.to(pr, { dx: b.x - X, dy: b.y - Y, s: b.r ? b.r / R0 : pr.s, duration: Math.max(0.01, b.t - a.t), ease: "none", onUpdate: apply }, a.t);
+        }
+      }
+      tl.to(["#c-g", label], { opacity: 0, duration: 0.2, ease: "power2.in" }, 2.78);
+      window.__timelines["callout"] = tl;
+    </script>
+  </body>
+</html>

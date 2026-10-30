@@ -1,0 +1,314 @@
+<!-- ROUTE (v5.2): thẻ hành trình trên bản đồ cách điệu tam giác Hà Nội - Kim Bôi - TP. Hòa Bình (hình học dùng chung: components/journey_geo.js).
+     leg = hn_kb | kb_hb | hb_hn (bỏ trống = tuyến cũ dưới-trái -> trên-phải). Xe chạy p_from -> p_to; arrive=true mới nổ "ĐẾN NƠI!".
+     layout=card: thẻ bản đồ + thanh km hoặc các mốc (1-5). layout=strip: hàng pill thu gọn ở góc phải trên (checklist).
+     File dài 7 s; `hold` = giây bắt đầu thoát (0 = tự tính). EDL duration = hold + 0.25. -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"mode","type":"enum","label":"Phần hiện","default":"travel","options":[{"value":"travel","label":"Xe chạy A→B"},{"value":"steps","label":"Chỉ các mốc"},{"value":"full","label":"Chạy rồi các mốc"}]},
+    {"id":"layout","type":"enum","label":"Kiểu","default":"card","options":[{"value":"card","label":"Thẻ bản đồ"},{"value":"strip","label":"Hàng pill ở góc"}]},
+    {"id":"leg","type":"enum","label":"Chặng (hình học chung)","default":"","options":[{"value":"","label":"Tuyến cũ"},{"value":"hn_kb","label":"Hà Nội → Kim Bôi"},{"value":"kb_hb","label":"Kim Bôi → TP. Hòa Bình"},{"value":"hb_hn","label":"TP. Hòa Bình → Hà Nội"}]},
+    {"id":"from","type":"string","label":"Nhãn điểm đi","default":"H. KIM BÔI"},
+    {"id":"to","type":"string","label":"Nhãn điểm đến","default":"TP. HÒA BÌNH"},
+    {"id":"title","type":"string","label":"Tiêu đề thẻ","default":"HÀNH TRÌNH · NGÀY 2"},
+    {"id":"clock","type":"string","label":"Giờ góc phải header","default":""},
+    {"id":"t_from","type":"string","label":"Giờ dưới điểm đi","default":""},
+    {"id":"t_to","type":"string","label":"Giờ dưới điểm đến","default":""},
+    {"id":"km","type":"number","label":"Quãng đường cả chặng (km)","default":0},
+    {"id":"label","type":"string","label":"Nhãn thay Còn N km (vd Còn ~39 km)","default":""},
+    {"id":"p_from","type":"number","label":"Xe xuất phát ở (0-1)","default":0},
+    {"id":"p_to","type":"number","label":"Xe dừng ở (0-1)","default":1},
+    {"id":"arrive","type":"boolean","label":"Nổ ĐẾN NƠI! khi tới","default":true},
+    {"id":"burst","type":"string","label":"Chữ nổ","default":"ĐẾN NƠI!"},
+    {"id":"ghost","type":"string","label":"JSON mảng chặng đã đi (vẽ vàng mờ)","default":"[]"},
+    {"id":"drive","type":"number","label":"Giây xe chạy","default":2.4},
+    {"id":"steps","type":"string","label":"JSON mảng 1-5 mốc","default":"[\"Đến TP. Hòa Bình\",\"Ăn trưa\",\"Check-in khách sạn\",\"Đi ngủ\"]"},
+    {"id":"clocks","type":"string","label":"JSON mảng giờ từng mốc","default":"[\"\",\"\",\"\",\"\"]"},
+    {"id":"active","type":"number","label":"Số mốc đã xong","default":4},
+    {"id":"pos","type":"enum","label":"Vị trí thẻ","default":"top","options":[{"value":"top","label":"Trên"},{"value":"center","label":"Giữa"},{"value":"bottom","label":"Dưới"}]},
+    {"id":"scale","type":"number","label":"Co thẻ (0.5-1)","default":1},
+    {"id":"hold","type":"number","label":"Giây bắt đầu thoát (0 = tự tính)","default":0}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="compositions/components/journey_geo.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --orange: #ff7a1a; --teal: #12b5a6; --red: #e5342b; --ink: #141414; --paper: #fff8ef; --white: #fff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #scalewrap { position: absolute; left: 210px; top: 210px; width: 1500px; height: 660px; transform-origin: 50% 0; }
+      #scalewrap.top { top: 70px; } #scalewrap.bottom { top: 330px; }
+      #card { position: relative; width: 1500px; height: 660px; background: var(--paper); border: 7px solid var(--ink); box-shadow: 14px 14px 0 var(--ink); overflow: hidden; transform-origin: 50% 60%; }
+      #head { height: 84px; background: var(--teal); border-bottom: 7px solid var(--ink); display: flex; align-items: center; justify-content: space-between; padding: 0 34px; color: #fff; font-weight: 900; font-size: 44px; letter-spacing: 1px; }
+      #clock { background: var(--sun); color: var(--ink); border: 5px solid var(--ink); padding: 0 20px; font-size: 40px; line-height: 56px; }
+      #map { position: absolute; left: 0; top: 84px; width: 1500px; height: 380px; }
+      #strip { position: absolute; left: 0; top: 464px; width: 1500px; height: 196px; border-top: 7px solid var(--ink); background: #fff; }
+      #bar { position: absolute; left: 70px; right: 70px; top: 52px; height: 52px; border: 6px solid var(--ink); background: #e8e2d6; border-radius: 30px; overflow: hidden; }
+      #barfill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--sun); transform-origin: 0 50%; border-right: 6px solid var(--ink); }
+      #kmtxt { position: absolute; left: 0; right: 0; top: 118px; text-align: center; font-weight: 800; font-size: 36px; color: var(--ink); }
+      #kmtxt b { font-weight: 900; font-size: 44px; color: var(--red); }
+      #steps { position: absolute; left: 0; top: 0; width: 1500px; height: 189px; }
+      .st { position: absolute; top: 16px; text-align: center; }
+      .st .dot { position: relative; width: 64px; height: 64px; border-radius: 50%; border: 6px solid var(--ink); background: #d9d3c6; margin: 0 auto; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 34px; color: var(--ink); }
+      .st .dot .n, .st .dot .c { position: absolute; left: 50%; top: 50%; margin: -20px 0 0 -20px; width: 40px; height: 40px; text-align: center; line-height: 40px; }
+      .st .nm { margin-top: 8px; font-weight: 900; font-size: 31px; line-height: 1.1; color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 8px; }
+      .st .nm svg { flex: none; width: 34px; height: 34px; }
+      .st .ck { margin-top: 4px; font-weight: 800; font-size: 28px; color: var(--orange); height: 34px; }
+      #stline { position: absolute; left: 190px; top: 44px; width: 1120px; height: 12px; background: var(--ink); opacity: 0.22; border-radius: 6px; }
+      #stfill { position: absolute; left: 190px; top: 44px; width: 1120px; height: 12px; background: var(--teal); border-radius: 6px; transform-origin: 0 50%; }
+      #burst { position: absolute; left: 520px; top: 110px; font-weight: 900; font-size: 52px; background: var(--red); color: #fff; border: 6px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); padding: 4px 24px 8px; white-space: nowrap; }
+      #car { position: absolute; left: 0; top: 0; }
+      /* hàng pill thu gọn (layout=strip) */
+      #sp { position: absolute; left: 1330px; top: 70px; width: 520px; background: var(--paper); border: 6px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); overflow: hidden; display: none; transform-origin: 100% 0; }
+      #sp-head { height: 38px; background: var(--teal); border-bottom: 5px solid var(--ink); color: #fff; font-weight: 900; font-size: 22px; letter-spacing: 1px; padding: 0 14px; line-height: 33px; }
+      #sp-row { position: relative; height: 128px; }
+      #sp-line { position: absolute; top: 33px; height: 8px; border-radius: 4px; background: var(--ink); opacity: 0.2; }
+      #sp-fill { position: absolute; top: 33px; height: 8px; border-radius: 4px; background: var(--teal); transform-origin: 0 50%; }
+      .sc { position: absolute; top: 10px; width: 118px; text-align: center; }
+      .sc .dot { position: relative; width: 44px; height: 44px; margin: 0 auto; border-radius: 50%; border: 5px solid var(--ink); background: #d9d3c6; font-weight: 900; font-size: 22px; line-height: 34px; color: var(--ink); }
+      .sc .dot svg { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+      .sc .nm { margin-top: 5px; font-weight: 900; font-size: 22px; line-height: 1.05; color: var(--ink); white-space: nowrap; }
+      .sc .ck { font-weight: 800; font-size: 20px; color: var(--orange); height: 24px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="route" data-width="1920" data-height="1080" data-start="0" data-duration="7" data-layout-allow-overflow>
+      <div id="r-clip" class="clip" data-start="0" data-duration="7" data-track-index="0" data-track-kind="graphics">
+        <div id="scalewrap">
+        <div id="card">
+          <div id="head"><span id="title"></span><span id="clock"></span></div>
+          <svg id="map" viewBox="0 0 1500 380" xmlns="http://www.w3.org/2000/svg">
+            <rect width="1500" height="380" fill="#dff1d4" />
+            <polygon points="0,380 0,230 120,120 230,230 330,150 470,300 560,380" fill="#a9d79a" stroke="#141414" stroke-width="5" stroke-linejoin="round" />
+            <polygon points="900,380 1040,220 1130,290 1240,170 1380,300 1500,200 1500,380" fill="#9ccf8c" stroke="#141414" stroke-width="5" stroke-linejoin="round" />
+            <polygon points="640,60 760,0 900,0 990,70 840,100" fill="#b9e0ac" stroke="#141414" stroke-width="5" stroke-linejoin="round" />
+            <path d="M0,350 C250,300 420,360 640,320 S1000,260 1180,330 S1400,360 1500,320" fill="none" stroke="#14141455" stroke-width="30" stroke-linecap="round" />
+            <path d="M0,350 C250,300 420,360 640,320 S1000,260 1180,330 S1400,360 1500,320" fill="none" stroke="#7fd6e4" stroke-width="20" stroke-linecap="round" />
+            <g id="triangle"></g>
+            <g id="ghosts"></g>
+            <path id="road-ink" d="M190,300 C430,330 520,150 760,215 S1090,290 1310,120" fill="none" stroke="#141414" stroke-width="30" stroke-linecap="round" />
+            <path id="road" d="M190,300 C430,330 520,150 760,215 S1090,290 1310,120" fill="none" stroke="#fffdf6" stroke-width="18" stroke-linecap="round" stroke-dasharray="26 18" />
+            <path id="done-ink" d="M190,300 C430,330 520,150 760,215 S1090,290 1310,120" fill="none" stroke="#141414" stroke-width="30" stroke-linecap="round" />
+            <path id="done" d="M190,300 C430,330 520,150 760,215 S1090,290 1310,120" fill="none" stroke="#ffd23f" stroke-width="18" stroke-linecap="round" />
+            <g id="pinAw"><g id="pinA">
+              <circle cx="190" cy="300" r="22" fill="#fff" stroke="#141414" stroke-width="7" />
+              <circle cx="190" cy="300" r="8" fill="#e5342b" />
+            </g></g>
+            <g id="pinBw"><g id="pinB">
+              <path d="M1310,128 C1262,70 1262,30 1310,12 C1358,30 1358,70 1310,128 Z" fill="#e5342b" stroke="#141414" stroke-width="7" stroke-linejoin="round" />
+              <circle cx="1310" cy="52" r="15" fill="#fff" stroke="#141414" stroke-width="6" />
+            </g></g>
+            <g id="car"></g>
+            <g id="lblA"><rect id="lblAbg" x="70" y="318" width="240" height="50" rx="6" fill="#fff" stroke="#141414" stroke-width="5" /><text id="lblAt" x="190" y="352" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="900" font-size="30" fill="#141414"></text></g>
+            <g id="lblB"><rect id="lblBbg" x="1150" y="140" width="320" height="50" rx="6" fill="#ffd23f" stroke="#141414" stroke-width="5" /><text id="lblBt" x="1310" y="174" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="900" font-size="30" fill="#141414"></text></g>
+            <text id="tA" x="190" y="276" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="800" font-size="26" fill="#141414"></text>
+            <text id="tB" x="1310" y="236" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="800" font-size="26" fill="#141414"></text>
+          </svg>
+          <div id="strip">
+            <div id="prog">
+              <div id="bar"><div id="barfill"></div></div>
+              <div id="kmtxt"></div>
+            </div>
+            <div id="steps"><div id="stline"></div><div id="stfill"></div></div>
+          </div>
+          <div id="burst">ĐẾN NƠI!</div>
+        </div>
+        </div>
+        <div id="sp"><div id="sp-head"></div><div id="sp-row"><div id="sp-line"></div><div id="sp-fill"></div></div></div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      function num(a, d) { a = Number(a); return isFinite(a) ? a : d; }
+      function arr(a, d) { if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { a = null; } } return Array.isArray(a) ? a : d; }
+      function bool(a, d) { return a === undefined || a === null || a === "" ? d : (a === true || a === "true" || a === 1 || a === "1"); }
+      var JGx = window.JG;
+      var mode = v.mode || "travel", layout = v.layout || "card", LEG = v.leg || "";
+      var STEPS = arr(v.steps, ["Đến TP. Hòa Bình", "Ăn trưa", "Check-in khách sạn", "Đi ngủ"]).slice(0, 5).map(JGx.noEmoji);
+      var CLOCKS = arr(v.clocks, ["", "", "", ""]);
+      var N = STEPS.length, ACTIVE = Math.max(0, Math.min(N, num(v.active, N)));
+      var DRIVE = Math.max(0.8, num(v.drive, 2.4)), P0 = Math.max(0, Math.min(1, num(v.p_from, 0))), P1 = Math.max(0, Math.min(1, num(v.p_to, 1)));
+      var ARRIVE = bool(v.arrive, true), BURST = v.burst || "ĐẾN NƠI!", LABEL = v.label || "";
+      var BOX = { x: 0, y: 0, w: 1500, h: 380, pad: 92 };
+      var legInfo = LEG && JGx.LEGS[LEG] ? JGx.leg(LEG, BOX) : null;
+      var KM = num(v.km, 0) || (legInfo ? legInfo.km : 38);
+      var tl = gsap.timeline({ paused: true });
+      var sw = document.getElementById("scalewrap"), card = document.getElementById("card"), sp = document.getElementById("sp");
+      var SC = Math.max(0.5, Math.min(1, num(v.scale, 1)));
+      sw.className = v.pos === "center" ? "" : v.pos === "bottom" ? "bottom" : "top";
+      gsap.set(sw, { scale: SC });
+      var HOLD, endT;
+
+      if (layout === "strip") {
+        sw.style.display = "none"; sp.style.display = "block";
+        document.getElementById("sp-head").textContent = v.title || "HÀNH TRÌNH";
+        var row = document.getElementById("sp-row"), xs2 = [];
+        var stepX = N > 1 ? Math.min(128, (520 - 12 - 118) / (N - 1)) : 0;
+        for (var i = 0; i < N; i++) xs2.push(N === 1 ? 200 : 4 + i * stepX);
+        var scEls = STEPS.map(function (nm, i) {
+          var d = document.createElement("div"); d.className = "sc"; d.style.left = xs2[i] + "px";
+          d.innerHTML = '<div class="dot"><span class="n">' + (i + 1) + '</span></div><div class="nm"></div><div class="ck"></div>';
+          d.querySelector(".nm").textContent = nm; d.querySelector(".ck").textContent = CLOCKS[i] || "";
+          row.appendChild(d); return d;
+        });
+        var lx0 = xs2[0] + 59, lx1 = xs2[N - 1] + 59;
+        ["sp-line", "sp-fill"].forEach(function (id) { var e = document.getElementById(id); e.style.left = lx0 + "px"; e.style.width = Math.max(1, lx1 - lx0) + "px"; });
+        gsap.set("#sp", { x: 120, opacity: 0 });
+        tl.to("#sp", { x: 0, opacity: 1, duration: 0.35, ease: "back.out(1.5)" }, 0);
+        gsap.set("#sp-fill", { scaleX: 0 });
+        gsap.set(scEls, { opacity: 0, y: 14 });
+        var t0 = 0.4, stepGap = 0.3;
+        scEls.forEach(function (el, i) {
+          var t = t0 + i * stepGap, done = i < ACTIVE, cur = i === ACTIVE - 1, dot = el.querySelector(".dot");
+          tl.to(el, { opacity: done ? 1 : 0.5, y: 0, duration: 0.22, ease: "back.out(2)" }, t);
+          if (done) {
+            tl.set(dot, { backgroundColor: cur ? "#ffd23f" : "#12b5a6" }, t + 0.08);
+            tl.set(dot.querySelector(".n"), { opacity: 0 }, t + 0.08);
+            var ck = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ck.setAttribute("viewBox", "0 0 24 24"); ck.innerHTML = JGx.ICONS.check; dot.appendChild(ck); gsap.set(ck, { opacity: 0 });
+            tl.set(ck, { opacity: 1 }, t + 0.08);
+            tl.fromTo(dot, { scale: 1.45 }, { scale: 1, duration: 0.2, ease: "back.out(3)" }, t + 0.08);
+            if (i > 0) tl.to("#sp-fill", { scaleX: i / Math.max(1, N - 1), duration: 0.25, ease: "power2.out" }, t - 0.1);
+            if (cur) tl.to(dot, { scale: 1.16, duration: 0.35, yoyo: true, repeat: 3, ease: "sine.inOut" }, t + 0.3);
+          }
+        });
+        endT = t0 + (N - 1) * stepGap + 1.3;
+        HOLD = num(v.hold, 0) || Math.min(6.7, endT);
+        tl.to("#sp", { x: 90, opacity: 0, duration: 0.22, ease: "power2.in" }, HOLD);
+      } else {
+        document.getElementById("title").textContent = v.title || "HÀNH TRÌNH";
+        var clk = document.getElementById("clock"); clk.textContent = v.clock || ""; if (!v.clock) clk.style.display = "none";
+        var setLabel = function (idT, idBg, text, cx) {
+          var t = document.getElementById(idT); t.textContent = text || "";
+          var w = Math.max(160, (text || "").length * 19 + 50), bg = document.getElementById(idBg);
+          if (cx === undefined) cx = +t.getAttribute("x");
+          if (cx + w / 2 > 1480) cx = 1480 - w / 2;
+          if (cx - w / 2 < 20) cx = 20 + w / 2;
+          bg.setAttribute("width", w); bg.setAttribute("x", cx - w / 2); t.setAttribute("x", cx);
+          return cx;
+        };
+        var A = { x: 190, y: 300 }, B = { x: 1310, y: 128 };
+        var road = document.getElementById("road");
+        if (legInfo) {
+          A = legInfo.a; B = legInfo.b;
+          ["road-ink", "road", "done-ink", "done"].forEach(function (id) { document.getElementById(id).setAttribute("d", legInfo.d); });
+          // cùng một bản đồ: 2 cạnh tam giác còn lại mờ + chấm nút còn lại; chặng đã đi (ghost) vàng mờ
+          var html = "";
+          Object.keys(JGx.LEGS).forEach(function (k) {
+            if (k === LEG) return;
+            html += '<path d="' + JGx.leg(k, BOX).d + '" fill="none" stroke="#141414" stroke-opacity="0.35" stroke-width="7" stroke-dasharray="4 14" stroke-linecap="round"/>';
+          });
+          Object.keys(JGx.NODES).forEach(function (k) {
+            if (k === JGx.LEGS[LEG][0] || k === JGx.LEGS[LEG][1]) return;
+            var p = JGx.point(JGx.NODES[k], BOX);
+            html += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="13" fill="#fff" stroke="#141414" stroke-width="5"/>' +
+              '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 42).toFixed(1) + '" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="800" font-size="24" fill="#141414" fill-opacity="0.75">' + JGx.NODES[k].name + '</text>';
+          });
+          document.getElementById("triangle").innerHTML = html;
+          var gh = "";
+          arr(v.ghost, []).forEach(function (k) { if (JGx.LEGS[k]) { var d = JGx.leg(k, BOX).d; gh += '<path d="' + d + '" fill="none" stroke="#141414" stroke-width="22" stroke-linecap="round" stroke-opacity="0.35"/><path d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="12" stroke-linecap="round" stroke-opacity="0.85"/>'; } });
+          document.getElementById("ghosts").innerHTML = gh;
+          document.getElementById("pinAw").setAttribute("transform", "translate(" + (A.x - 190) + "," + (A.y - 300) + ")");
+          document.getElementById("pinBw").setAttribute("transform", "translate(" + (B.x - 1310) + "," + (B.y - 128) + ")");
+        }
+        document.getElementById("car").innerHTML = JGx.car(1.0, "carbody");
+        var cxA = setLabel("lblAt", "lblAbg", v.from || "H. KIM BÔI", A.x);
+        var cxB = setLabel("lblBt", "lblBbg", v.to || "TP. HÒA BÌNH", B.x);
+        var gA = document.getElementById("lblA"), gB = document.getElementById("lblB");
+        var tA = document.getElementById("tA"), tB = document.getElementById("tB");
+        tA.textContent = v.t_from || ""; tB.textContent = v.t_to || "";
+        if (legInfo) {
+          // nhãn nằm dưới ghim A (tròn) và dưới ghim B (giọt nước), giờ nhỏ ngay dưới nhãn
+          gA.setAttribute("transform", "translate(0," + (A.y + 30 - 318) + ")"); gB.setAttribute("transform", "translate(0," + (B.y + 14 - 140) + ")");
+          tA.setAttribute("x", cxA); tA.setAttribute("y", A.y + 30 + 50 + 30);
+          tB.setAttribute("x", cxB); tB.setAttribute("y", B.y + 14 + 50 + 30);
+        }
+
+        var strip = document.getElementById("steps");
+        var space = N > 1 ? Math.min(360, 1120 / (N - 1)) : 360, xs = [];
+        for (var i = 0; i < N; i++) xs.push(750 + (i - (N - 1) / 2) * space);
+        var stW = Math.min(340, space - 10);
+        var stEls = STEPS.map(function (nm, i) {
+          var d = document.createElement("div"); d.className = "st"; d.style.width = stW + "px"; d.style.left = (xs[i] - stW / 2) + "px";
+          d.innerHTML = '<div class="dot"><span class="n">' + (i + 1) + '</span><svg class="c" viewBox="0 0 40 40" width="40" height="40"><polyline points="8,21 17,30 33,10" fill="none" stroke="#141414" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="nm"><svg viewBox="0 0 24 24">' + JGx.ICONS[JGx.iconFor(nm)] + '</svg><span></span></div><div class="ck"></div>';
+          d.querySelector(".nm span").textContent = nm; d.querySelector(".ck").textContent = CLOCKS[i] || "";
+          strip.appendChild(d); return d;
+        });
+        var sl = document.getElementById("stline"), sf = document.getElementById("stfill");
+        if (N > 1) { sl.style.left = sf.style.left = xs[0] + "px"; sl.style.width = sf.style.width = (xs[N - 1] - xs[0]) + "px"; } else { sl.style.display = "none"; sf.style.display = "none"; }
+
+        var LEN = road.getTotalLength(), car = document.getElementById("car"), prog = { p: P0 };
+        var place = function () {
+          var p = Math.max(0, Math.min(1, prog.p)), pt = road.getPointAtLength(p * LEN), pt2 = road.getPointAtLength(Math.min(LEN, p * LEN + 6)), pt0 = road.getPointAtLength(Math.max(0, p * LEN - 6));
+          var ang = Math.atan2(pt2.y - pt0.y, pt2.x - pt0.x) * 180 / Math.PI, flip = Math.abs(ang) > 90;
+          if (flip) ang = ang + (ang > 0 ? -180 : 180);
+          ang = Math.max(-16, Math.min(16, ang * 0.5));
+          car.setAttribute("transform", "translate(" + pt.x.toFixed(1) + "," + (pt.y + 6).toFixed(1) + ") rotate(" + ang.toFixed(1) + ") scale(" + (flip ? -1 : 1) + ",1)");
+          var off = (1 - p) * LEN;
+          ["done", "done-ink"].forEach(function (id) { var e = document.getElementById(id); e.setAttribute("stroke-dasharray", LEN); e.setAttribute("stroke-dashoffset", off.toFixed(1)); });
+          var km = document.getElementById("kmtxt");
+          if (LABEL) { km.textContent = LABEL; } else { km.innerHTML = 'Còn <b>~' + Math.max(0, Math.round(KM * (1 - p))) + '</b> km'; }
+          document.getElementById("barfill").style.transform = "scaleX(" + Math.max(0.0001, p).toFixed(4) + ")";
+        };
+
+        gsap.set(card, { y: 120, scale: 0.85, opacity: 0, rotation: -1.5 });
+        gsap.set("#burst", { opacity: 0, scale: 2, rotation: -10 });
+        tl.to(card, { y: 0, scale: 1, opacity: 1, duration: 0.4, ease: "back.out(1.6)" }, 0);
+        gsap.set(["#pinB", "#lblB", "#tB"], { opacity: 0 });
+        tl.fromTo("#pinA", { scale: 0.2, svgOrigin: A.x + " " + A.y }, { scale: 1, svgOrigin: A.x + " " + A.y, duration: 0.3, ease: "back.out(3)" }, 0.3);
+        tl.to(["#pinB", "#lblB", "#tB"], { opacity: 1, duration: 0.2 }, 0.45);
+        tl.fromTo("#pinB", { y: -30 }, { y: 0, duration: 0.4, ease: "bounce.out" }, 0.45);
+
+        var arriveAt = 0.8 + DRIVE, stepStart;
+        var showTravel = (mode === "travel" || mode === "full"), showSteps = (mode === "steps" || mode === "full");
+        gsap.set("#steps", { opacity: showSteps && mode === "steps" ? 1 : 0 });
+        gsap.set("#prog", { opacity: mode === "steps" ? 0 : 1 });
+        if (showTravel) {
+          tl.to(prog, { p: P1, duration: DRIVE, ease: "power1.inOut", onUpdate: place }, 0.8);
+          tl.to("#carbody", { y: -2.5, duration: 0.14, yoyo: true, repeat: Math.floor(DRIVE / 0.14), ease: "sine.inOut" }, 0.8);
+          if (ARRIVE) {
+            document.getElementById("burst").textContent = BURST;
+            tl.fromTo("#burst", { opacity: 0, scale: 2, rotation: -10 }, { opacity: 1, scale: 1, rotation: -6, duration: 0.16, ease: "power3.out" }, arriveAt);
+            tl.fromTo("#pinB", { scale: 1 }, { scale: 1.25, svgOrigin: "1310 128", duration: 0.18, yoyo: true, repeat: 1, ease: "power2.out" }, arriveAt - 0.05);
+          }
+          stepStart = arriveAt + 1.1;
+          if (mode === "full") {
+            tl.to("#burst", { opacity: 0, duration: 0.15 }, stepStart - 0.1);
+            tl.to("#prog", { opacity: 0, y: -20, duration: 0.25 }, stepStart - 0.1);
+            tl.to("#steps", { opacity: 1, duration: 0.2 }, stepStart);
+          }
+        } else { prog.p = P1; stepStart = 0.6; }
+        place();
+        if (mode === "steps") { tl.set(prog, { p: P1, onUpdate: place }, 0); }
+        endT = stepStart;
+        if (showSteps) {
+          gsap.set(stEls, { opacity: 0, y: 24 }); stEls.forEach(function (e) { gsap.set(e.querySelector(".c"), { opacity: 0 }); });
+          gsap.set(sf, { scaleX: 0 });
+          var gp = 0.75;
+          stEls.forEach(function (el, i) {
+            var t = stepStart + i * gp, done = i < ACTIVE, cur = i === ACTIVE - 1, dot = el.querySelector(".dot");
+            tl.to(el, { opacity: 1, y: 0, duration: 0.25, ease: "back.out(2)" }, t);
+            if (done) {
+              tl.set(dot, { backgroundColor: cur ? "#ffd23f" : "#12b5a6" }, t + 0.1);
+              tl.set(dot.querySelector(".n"), { opacity: 0 }, t + 0.1); tl.set(dot.querySelector(".c"), { opacity: 1 }, t + 0.1);
+              tl.fromTo(dot, { scale: 1.5 }, { scale: 1, duration: 0.22, ease: "back.out(3)" }, t + 0.1);
+              if (i > 0) tl.to(sf, { scaleX: i / (N - 1), duration: 0.4, ease: "power2.out" }, t - 0.2);
+              if (cur) tl.to(dot, { scale: 1.18, duration: 0.4, yoyo: true, repeat: 3, ease: "sine.inOut" }, t + 0.35);
+            } else { tl.set(el, { opacity: 0.45 }, t + 0.26); }
+          });
+          endT = stepStart + (N - 1) * gp + 1.4;
+        } else { endT = arriveAt + (ARRIVE ? 1.4 : 0.9); }
+        HOLD = num(v.hold, 0) || Math.min(6.7, endT);
+        tl.to(card, { y: 60, scale: 0.92, opacity: 0, duration: 0.25, ease: "power2.in" }, HOLD - 0.05);
+      }
+      window.__timelines["route"] = tl;
+    </script>
+  </body>
+</html>

@@ -1,0 +1,137 @@
+<!-- ROUTE OVERVIEW (v5.2): mini-map hành trình ở góc phải trên. focus=3day: tam giác Hà Nội - Kim Bôi - TP. Hòa Bình (đoạn đã đi = vàng đặc, chưa đi = nét đứt,
+     nút hiện tại nhấp nháy + xe nhỏ). focus=city: sơ đồ nội thành TP. Hòa Bình cho đêm ngày 2. stats = chip tổng kết cho cảnh cuối.
+     Hình học dùng chung với route.html / route_hud.html (components/journey_geo.js). File dài 5 s; `hold` = giây bắt đầu thoát. EDL duration = hold + 0.25. -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"focus","type":"enum","label":"Bản đồ","default":"3day","options":[{"value":"3day","label":"3 ngày (tam giác)"},{"value":"city","label":"Nội thành TP. Hòa Bình"}]},
+    {"id":"title","type":"string","label":"Tiêu đề","default":"HÀNH TRÌNH 3 NGÀY"},
+    {"id":"sub","type":"string","label":"Dòng phụ","default":""},
+    {"id":"now","type":"string","label":"Nút hiện tại (hn|kb|hb hoặc id city)","default":"hn"},
+    {"id":"done","type":"string","label":"JSON mảng đã xong (chặng hn_kb.. hoặc id nút city)","default":"[]"},
+    {"id":"stats","type":"string","label":"JSON mảng chip tổng kết","default":"[]"},
+    {"id":"corner","type":"enum","label":"Góc","default":"tr","options":[{"value":"tr","label":"Phải trên"},{"value":"tl","label":"Trái trên"},{"value":"mr","label":"Phải giữa"}]},
+    {"id":"hold","type":"number","label":"Giây bắt đầu thoát (0 = tự tính)","default":0}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="compositions/components/journey_geo.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --orange: #ff7a1a; --teal: #12b5a6; --red: #e5342b; --ink: #141414; --paper: #fff8ef; --white: #fff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #ov { position: absolute; top: 84px; width: 520px; background: var(--paper); border: 6px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); transform-origin: 50% 0; }
+      #ov.tr { right: 70px; } #ov.mr { right: 70px; top: 340px; } #ov.tl { left: 70px; }
+      #oh { height: 44px; background: var(--teal); border-bottom: 5px solid var(--ink); color: #fff; font-weight: 900; font-size: 24px; letter-spacing: 1px; padding: 0 14px; display: flex; align-items: center; }
+      #osvg { display: block; background: #e7f4dc; }
+      #osub { padding: 8px 14px 10px; font-weight: 800; font-size: 22px; line-height: 1.2; color: var(--ink); border-top: 5px solid var(--ink); background: #fff; }
+      #ostats { display: flex; gap: 8px; padding: 0 12px 12px; background: #fff; flex-wrap: wrap; }
+      .chip { background: var(--sun); border: 4px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font-weight: 900; font-size: 21px; padding: 0 10px 1px; white-space: nowrap; }
+      .chip:nth-child(2) { background: var(--teal); color: #fff; } .chip:nth-child(3) { background: var(--orange); color: #fff; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="route_overview" data-width="1920" data-height="1080" data-start="0" data-duration="5" data-layout-allow-overflow>
+      <div id="o-clip" class="clip" data-start="0" data-duration="5" data-track-index="0" data-track-kind="graphics">
+        <div id="ov" class="tr">
+          <div id="oh"><span id="otitle"></span></div>
+          <svg id="osvg" width="508" height="212" viewBox="0 0 508 212" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div id="osub"></div>
+          <div id="ostats"></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      function num(a, d) { a = Number(a); return isFinite(a) ? a : d; }
+      function arr(a, d) { if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { a = null; } } return Array.isArray(a) ? a : d; }
+      var JGx = window.JG, ov = document.getElementById("ov"), svg = document.getElementById("osvg");
+      var corner = v.corner || "tr", focus = v.focus === "city" ? "city" : "3day";
+      ov.className = corner;
+      document.getElementById("otitle").textContent = v.title || "HÀNH TRÌNH 3 NGÀY";
+      var osub = document.getElementById("osub"); if (v.sub) osub.textContent = v.sub; else osub.style.display = "none";
+      var DONE = arr(v.done, []), STATS = arr(v.stats, []), NOW = v.now || "hn";
+      var BOX = { x: 0, y: 0, w: 508, h: 212, pad: 48 };
+      var tl = gsap.timeline({ paused: true }), html = "", edges = [], nodeEls = [];
+      function txt(x, y, s, anchor, size, fill) { return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + (anchor || "middle") + '" font-family="Be Vietnam Pro" font-weight="900" font-size="' + (size || 19) + '" fill="' + (fill || "#141414") + '" stroke="#e7f4dc" stroke-width="4" paint-order="stroke">' + s + '</text>'; }
+      var carPos = null, nodes = [];
+      if (focus === "3day") {
+        // nền: núi cách điệu mờ + 3 cạnh tam giác nét đứt; chặng đã đi vàng đặc
+        html += '<polygon points="0,212 0,130 60,76 120,130 170,92 250,212" fill="#b9dca6" stroke="#141414" stroke-opacity="0.25" stroke-width="3"/>';
+        html += '<polygon points="330,212 390,140 435,172 480,108 508,140 508,212" fill="#b9dca6" stroke="#141414" stroke-opacity="0.25" stroke-width="3"/>';
+        Object.keys(JGx.LEGS).forEach(function (k, idx) {
+          var d = JGx.leg(k, BOX).d, isDone = DONE.indexOf(k) >= 0;
+          html += '<path d="' + d + '" fill="none" stroke="#141414" stroke-opacity="0.45" stroke-width="5" stroke-dasharray="3 11" stroke-linecap="round"/>';
+          html += '<path id="e_' + k + '" class="edge" data-done="' + (isDone ? 1 : 0) + '" d="' + d + '" fill="none" stroke="#141414" stroke-width="15" stroke-linecap="round"/>' +
+                  '<path id="f_' + k + '" class="edge" data-done="' + (isDone ? 1 : 0) + '" d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="8" stroke-linecap="round"/>';
+        });
+        var lab = { hn: { dy: -22, a: "middle" }, hb: { dy: -22, a: "middle" }, kb: { dy: 40, a: "middle" } };
+        Object.keys(JGx.NODES).forEach(function (k) {
+          var p = JGx.point(JGx.NODES[k], BOX), isNow = k === NOW;
+          nodes.push({ id: k, p: p });
+          html += '<g id="n_' + k + '"><circle id="halo_' + k + '" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="19" fill="' + (isNow ? "#e5342b" : "none") + '" fill-opacity="0.28"/>' +
+                  '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="12" fill="' + (isNow ? "#e5342b" : "#fff") + '" stroke="#141414" stroke-width="5"/></g>';
+          html += txt(p.x, p.y + lab[k].dy, JGx.NODES[k].name, lab[k].a, 22);
+        });
+        var np = nodes.filter(function (n) { return n.id === NOW; })[0]; if (np) carPos = { x: np.p.x, y: np.p.y + (lab[np.id].dy < 0 ? 52 : -2) };
+      } else {
+        // sơ đồ nội thành: thứ tự đi trong ngày 2
+        var C = JGx.CITY, ix = 0; C.forEach(function (c, i) { if (c.id === NOW) ix = i; });
+        var pts = C.map(function (c) { return JGx.point(c, { x: 0, y: 0, w: 508, h: 212, pad: 44 }); });
+        html += '<path d="M0,160 C100,130 170,180 270,150 S430,130 508,160" fill="none" stroke="#7fd6e4" stroke-width="22" stroke-opacity="0.8"/>';
+        for (var i = 0; i < C.length; i++) {
+          var a = pts[i], b = pts[(i + 1) % C.length], last = i === C.length - 1;
+          var d = "M" + a.x.toFixed(1) + "," + a.y.toFixed(1) + " Q" + ((a.x + b.x) / 2 + (b.y - a.y) * 0.12).toFixed(1) + "," + ((a.y + b.y) / 2 - (b.x - a.x) * 0.12).toFixed(1) + " " + b.x.toFixed(1) + "," + b.y.toFixed(1);
+          var isDone = !last && i < ix;
+          html += '<path d="' + d + '" fill="none" stroke="#141414" stroke-opacity="0.45" stroke-width="5" stroke-dasharray="3 11" stroke-linecap="round"/>';
+          if (!last) html += '<path class="edge" data-done="' + (isDone ? 1 : 0) + '" d="' + d + '" fill="none" stroke="#141414" stroke-width="15" stroke-linecap="round"/><path class="edge" data-done="' + (isDone ? 1 : 0) + '" d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="8" stroke-linecap="round"/>';
+        }
+        C.forEach(function (c, i) {
+          var p = pts[i], isNow = c.id === NOW, vis = i <= ix || DONE.indexOf(c.id) >= 0;
+          nodes.push({ id: c.id, p: p });
+          html += '<g id="n_' + c.id + '"><circle id="halo_' + c.id + '" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="19" fill="' + (isNow ? "#e5342b" : "none") + '" fill-opacity="0.28"/>' +
+                  '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="12" fill="' + (isNow ? "#e5342b" : vis ? "#ffd23f" : "#fff") + '" stroke="#141414" stroke-width="5"/></g>';
+          var up = c.y < 0.5, anchor = c.x > 0.8 ? "end" : c.x < 0.2 ? "start" : "middle";
+          html += txt(anchor === "end" ? p.x + 12 : anchor === "start" ? p.x - 12 : p.x, p.y + (up ? -20 : 36), c.name, anchor, 19);
+        });
+        carPos = { x: pts[ix].x, y: pts[ix].y + (C[ix].y < 0.5 ? 52 : -2) };
+      }
+      html += '<g id="miniCar"></g>';
+      svg.innerHTML = html;
+      if (carPos) { document.getElementById("miniCar").innerHTML = JGx.car(0.3, "mc"); document.getElementById("miniCar").setAttribute("transform", "translate(" + (carPos.x + 4).toFixed(1) + "," + (carPos.y - 14).toFixed(1) + ")"); }
+      if (STATS.length) {
+        var st = document.getElementById("ostats");
+        STATS.slice(0, 3).forEach(function (s) { var c = document.createElement("div"); c.className = "chip"; c.textContent = s; st.appendChild(c); });
+      } else document.getElementById("ostats").style.display = "none";
+
+      // hoạt ảnh
+      var dir = corner === "tl" ? -1 : 1;
+      gsap.set(ov, { x: 120 * dir, opacity: 0 });
+      tl.to(ov, { x: 0, opacity: 1, duration: 0.32, ease: "back.out(1.5)" }, 0);
+      gsap.set("#miniCar", { opacity: 0 });
+      var edgeEls = Array.prototype.slice.call(svg.querySelectorAll(".edge"));
+      edgeEls.forEach(function (e, i) {
+        var done = e.getAttribute("data-done") === "1", L = e.getTotalLength();
+        if (!done) { gsap.set(e, { opacity: 0 }); return; }
+        e.setAttribute("stroke-dasharray", L); e.setAttribute("stroke-dashoffset", L);
+        tl.to(e, { attr: { "stroke-dashoffset": 0 }, duration: 0.55, ease: "power2.inOut" }, 0.35 + Math.floor(i / 2) * 0.35);
+      });
+      var nowAt = 0.35 + Math.max(1, edgeEls.filter(function (e) { return e.getAttribute("data-done") === "1"; }).length / 2) * 0.35 + 0.2;
+      tl.to("#miniCar", { opacity: 1, duration: 0.2 }, Math.min(nowAt, 1.3));
+      var halo = document.getElementById("halo_" + NOW);
+      if (halo) tl.fromTo(halo, { attr: { r: 14 } }, { attr: { r: 24 }, duration: 0.45, yoyo: true, repeat: 5, ease: "sine.inOut" }, 0.5);
+      if (STATS.length) { gsap.set(".chip", { opacity: 0, y: 10 }); tl.to(".chip", { opacity: 1, y: 0, duration: 0.25, stagger: 0.18, ease: "back.out(2)" }, 1.1); }
+      var HOLD = num(v.hold, 0) || 3.4;
+      tl.to(ov, { x: 90 * dir, opacity: 0, duration: 0.22, ease: "power2.in" }, Math.min(4.7, HOLD));
+      window.__timelines["route_overview"] = tl;
+    </script>
+  </body>
+</html>

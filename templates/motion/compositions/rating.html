@@ -1,0 +1,84 @@
+<!-- Card đánh giá kiểu Google Maps: tên quán, 5 sao bật lần lượt, dòng điểm, trích dẫn, "Được đề xuất bởi". 4 s -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"name","type":"string","label":"Tên quán","default":"Quán Cơm Đói Thì Gì Cũng Ngon"},
+    {"id":"stars","type":"number","label":"Số sao (0–5)","default":5},
+    {"id":"reviews","type":"string","label":"Số đánh giá","default":"1"},
+    {"id":"by","type":"string","label":"Được đề xuất bởi","default":"Thành pê đê"},
+    {"id":"quote","type":"string","label":"Trích dẫn đánh giá","default":"Ăn xong chưa ai ngộ độc. 5 sao!"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --teal: #12b5a6; --red: #e5342b; --ink: #141414; --paper: #fff8ef; --white: #ffffff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; color: var(--ink); }
+      #r-card { position: absolute; left: 50%; top: 50%; width: 1100px; margin-left: -550px; margin-top: -290px; background: var(--white); border: 6px solid var(--ink); box-shadow: 16px 16px 0 var(--ink); border-radius: 22px; overflow: hidden; transform-origin: 50% 60%; }
+      #r-top { display: flex; align-items: center; gap: 22px; padding: 30px 40px 8px; }
+      #r-pin { width: 58px; height: 74px; flex: none; }
+      #r-name { font-weight: 900; font-size: 52px; line-height: 1.12; }
+      #r-stars { display: flex; gap: 8px; padding: 6px 40px 0; }
+      .r-star { width: 76px; height: 76px; }
+      #r-score { padding: 4px 40px 0; font-weight: 800; font-size: 38px; color: #5f6368; }
+      #r-score b { color: var(--ink); font-weight: 900; }
+      #r-quote { margin: 22px 40px 0; padding: 18px 26px; background: var(--paper); border: 4px dashed rgba(20,20,20,.35); border-radius: 14px; font-weight: 700; font-size: 36px; line-height: 1.3; font-style: italic; }
+      #r-by { display: flex; align-items: center; gap: 16px; margin: 26px 0 0; padding: 18px 40px 22px; background: #0b6f66; color: var(--white); font-weight: 800; font-size: 38px; }
+      #r-by .badge { background: var(--sun); color: var(--ink); font-weight: 900; font-size: 28px; padding: 4px 14px; border: 4px solid var(--ink); border-radius: 999px; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="rating" data-width="1920" data-height="1080" data-start="0" data-duration="4" data-layout-allow-overflow>
+      <div id="r-clip" class="clip" data-start="0" data-duration="4" data-track-index="0" data-track-kind="graphics">
+        <div id="r-card">
+          <div id="r-top">
+            <svg id="r-pin" viewBox="0 0 46 58"><path d="M23 2C11.4 2 3 10.6 3 21.6 3 36 23 56 23 56s20-20 20-34.4C43 10.6 34.6 2 23 2z" fill="#e5342b" stroke="#141414" stroke-width="4"/><circle cx="23" cy="21" r="7" fill="#fff"/></svg>
+            <div id="r-name"></div>
+          </div>
+          <div id="r-stars"></div>
+          <div id="r-score"></div>
+          <div id="r-quote"></div>
+          <div id="r-by"><span class="badge">ĐỀ XUẤT</span><span id="r-by-text"></span></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      var name = v.name || "Quán Cơm Đói Thì Gì Cũng Ngon";
+      var stars = Number(v.stars); if (!isFinite(stars)) stars = 5; stars = Math.max(0, Math.min(5, stars));
+      var reviews = (v.reviews === undefined || v.reviews === "") ? "1" : String(v.reviews);
+      document.getElementById("r-name").textContent = name;
+      document.getElementById("r-score").innerHTML = "<b>" + stars.toFixed(1) + " ★</b> · (" + reviews + " đánh giá)";
+      if (v.quote) document.getElementById("r-quote").textContent = "“" + String(v.quote).replace(/^[“"]|[”"]$/g, "") + "”"; else document.getElementById("r-quote").style.display = "none";
+      document.getElementById("r-by-text").textContent = "Được đề xuất bởi: " + (v.by || "");
+
+      var P = "M12 1.8l3.2 6.9 7.5.9-5.5 5.2 1.5 7.4L12 18.4 5.3 22.2l1.5-7.4L1.3 9.6l7.5-.9z";
+      var box = document.getElementById("r-stars");
+      for (var i = 0; i < 5; i++) {
+        var fill = i < Math.floor(stars + 0.001) ? "#fbbc04" : "#dadce0";
+        box.insertAdjacentHTML("beforeend", '<svg class="r-star" id="r-s' + i + '" viewBox="0 0 24 24"><path d="' + P + '" fill="' + fill + '" stroke="#141414" stroke-width="1.2" stroke-linejoin="round"/></svg>');
+      }
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set("#r-card", { scale: 0.7, rotation: 2, opacity: 0 });
+      gsap.set(".r-star", { scale: 0, rotation: -40, transformOrigin: "50% 55%" });
+      gsap.set(["#r-score", "#r-quote", "#r-by"], { opacity: 0, y: 18 });
+      tl.to("#r-card", { scale: 1, rotation: -1.2, opacity: 1, duration: 0.4, ease: "back.out(1.5)" }, 0);
+      for (var s = 0; s < 5; s++) tl.to("#r-s" + s, { scale: 1, rotation: 0, duration: 0.3, ease: "back.out(3)" }, 0.45 + s * 0.17);
+      tl.to("#r-score", { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 1.35);
+      tl.to("#r-quote", { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 1.65);
+      tl.to("#r-by", { opacity: 1, y: 0, duration: 0.3, ease: "back.out(1.6)" }, 1.55);
+      tl.to("#r-card", { rotation: -0.4, duration: 1.2, ease: "sine.inOut" }, 1.0);
+      tl.to("#r-card", { scale: 0.92, opacity: 0, duration: 0.25, ease: "power2.in" }, 3.75);
+      window.__timelines["rating"] = tl;
+    </script>
+  </body>
+</html>

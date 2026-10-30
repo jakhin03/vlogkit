@@ -1,0 +1,69 @@
+<!-- Title v2 (Edit/style.md): "HÒA BÌNH" từng chữ bật lên trên khối vàng, dòng phụ trên băng đen -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"title","type":"string","label":"Tiêu đề","default":"HÒA BÌNH"},
+    {"id":"sub","type":"string","label":"Dòng phụ","default":"23–25.10.2026 · biên bản đi chơi"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      :root { --sun: #ffd23f; --orange: #ff7a1a; --ink: #141414; --white: #ffffff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #ti-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      #ti-band { position: relative; padding: 10px 60px 22px; }
+      #ti-block { position: absolute; inset: 0; background: var(--sun); border: 7px solid var(--ink); box-shadow: 16px 16px 0 var(--ink); transform-origin: 0 50%; }
+      #ti-title { position: relative; display: flex; font-weight: 900; font-size: 230px; line-height: 1.12; color: var(--white); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; letter-spacing: 0.02em; white-space: pre; }
+      .ti-ch { display: inline-block; }
+      #ti-sub { margin-top: 40px; background: var(--ink); color: var(--sun); font-weight: 800; font-size: 46px; letter-spacing: 0.06em; padding: 10px 30px; transform-origin: 50% 50%; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="title" data-width="1920" data-height="1080" data-start="0" data-duration="4.5">
+      <div id="ti-clip" class="clip" data-start="0" data-duration="4.5" data-track-index="0" data-track-kind="graphics">
+        <div id="ti-wrap">
+          <div id="ti-band">
+            <div id="ti-block"></div>
+            <div id="ti-title">HÒA BÌNH</div>
+          </div>
+          <div id="ti-sub" data-var-text="sub">23–25.10.2026 · biên bản đi chơi</div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      var titleEl = document.getElementById("ti-title");
+      var text = v.title || titleEl.textContent;
+      // Tách từng ký tự để bật lần lượt (dấu cách giữ nguyên độ rộng)
+      titleEl.textContent = "";
+      Array.from(text).forEach(function (c) {
+        var s = document.createElement("span");
+        s.className = "ti-ch";
+        s.textContent = c === " " ? " " : c;
+        titleEl.appendChild(s);
+      });
+      if (v.sub) document.getElementById("ti-sub").textContent = v.sub;
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set("#ti-block", { scaleX: 0 });
+      gsap.set(".ti-ch", { y: 120, scale: 0.4, opacity: 0, rotation: function (i) { return i % 2 ? 10 : -10; } });
+      gsap.set("#ti-sub", { scaleX: 0, opacity: 0 });
+      tl.to("#ti-block", { scaleX: 1, duration: 0.35, ease: "power3.out" }, 0.05);
+      tl.to(".ti-ch", { y: 0, scale: 1, opacity: 1, rotation: 0, duration: 0.42, stagger: 0.05, ease: "back.out(2.4)" }, 0.2);
+      tl.to("#ti-sub", { scaleX: 1, opacity: 1, duration: 0.3, ease: "back.out(1.8)" }, 0.8);
+      // Nhún nhẹ khi đứng
+      tl.to("#ti-band", { scale: 1.03, duration: 2.4, ease: "sine.inOut" }, 1.1);
+      tl.to(".ti-ch", { y: -140, opacity: 0, duration: 0.3, stagger: 0.03, ease: "power2.in" }, 3.85);
+      tl.to(["#ti-block", "#ti-sub"], { opacity: 0, duration: 0.3, ease: "power1.in" }, 3.95);
+      window.__timelines["title"] = tl;
+    </script>
+  </body>
+</html>

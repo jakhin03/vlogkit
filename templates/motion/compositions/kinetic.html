@@ -1,0 +1,81 @@
+<!-- Chữ chốt to kiểu mock A2 (Edit/car_design.md): từng từ bật lên, dấu "…" hiện dần, rung nhẹ, thoát nhanh. Cố định 2.4 s -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"text","type":"string","label":"Chữ chốt","default":"TUYỆT… VỜI"},
+    {"id":"color","type":"enum","label":"Màu chữ","default":"white","options":[{"value":"white","label":"Trắng"},{"value":"sun","label":"Vàng"}]},
+    {"id":"pos","type":"enum","label":"Vị trí","default":"bottom","options":[{"value":"bottom","label":"Đáy-giữa"},{"value":"center","label":"Giữa"}]},
+    {"id":"size","type":"enum","label":"Cỡ chữ","default":"big","options":[{"value":"big","label":"Lớn (1–2 từ)"},{"value":"line","label":"Một câu"}]}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      :root { --sun: #ffd23f; --ink: #141414; --white: #ffffff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #k-wrap { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+      #k-wrap.bottom { bottom: 70px; }
+      #k-wrap.center { top: 50%; margin-top: -110px; }
+      #k-text { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 0.28em; max-width: 1760px; font-weight: 900; line-height: 1.12; color: var(--white); text-align: center; }
+      #k-text.big { font-size: 150px; -webkit-text-stroke: 18px var(--ink); }
+      #k-text.line { font-size: 84px; -webkit-text-stroke: 11px var(--ink); }
+      #k-text.sun { color: var(--sun); }
+      .w { display: inline-block; paint-order: stroke fill; transform-origin: 50% 80%; text-shadow: 0 8px 0 var(--ink); }
+      .dots { margin-left: -0.2em; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="kinetic" data-width="1920" data-height="1080" data-start="0" data-duration="2.4" data-layout-allow-overflow>
+      <div id="k-clip" class="clip" data-start="0" data-duration="2.4" data-track-index="0" data-track-kind="graphics">
+        <div id="k-wrap" class="bottom"><div id="k-text" class="big"></div></div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      var text = v.text || "TUYỆT… VỜI";
+      document.getElementById("k-wrap").className = v.pos === "center" ? "center" : "bottom";
+      var box = document.getElementById("k-text");
+      box.className = (v.size === "line" ? "line" : "big") + (v.color === "sun" ? " sun" : "");
+
+      // tách từ; "…" cuối từ thành phần tử riêng để gõ dần
+      var spans = [], isDots = [];
+      text.split(/\s+/).filter(Boolean).forEach(function (tok) {
+        var m = tok.match(/^(.*?)(…|\.{3})$/);
+        var parts = m && m[1] ? [m[1], "…"] : [tok];
+        parts.forEach(function (p, i) {
+          var s = document.createElement("span");
+          s.className = "w" + (p === "…" ? " dots" : "");
+          s.textContent = p;
+          box.appendChild(s); spans.push(s); isDots.push(p === "…");
+        });
+      });
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set(spans, { opacity: 0, scale: 0.3, y: 40 });
+      var t = 0.05;
+      spans.forEach(function (s, i) {
+        if (isDots[i]) {
+          tl.to(s, { opacity: 1, scale: 1, y: 0, duration: 0.25, ease: "back.out(2.5)" }, t + 0.1);
+          t += 0.45;
+        } else {
+          tl.to(s, { opacity: 1, scale: 1, y: 0, duration: 0.28, ease: "back.out(2.2)" }, t);
+          t += (spans.length > 4 ? 0.14 : 0.3);
+        }
+      });
+      // rung nhẹ khi đứng
+      var shakeStart = Math.min(t + 0.3, 1.2);
+      for (var k = 0; k < 8; k++) {
+        tl.to("#k-text", { rotation: (k % 2 ? 1 : -1) * 0.8, x: (k % 2 ? 3 : -3), duration: 0.1, ease: "sine.inOut" }, shakeStart + k * 0.1);
+      }
+      tl.to("#k-text", { rotation: 0, x: 0, duration: 0.1 }, shakeStart + 0.8);
+      tl.to("#k-text", { scale: 0.85, opacity: 0, duration: 0.15, ease: "power2.in" }, 2.25);
+      window.__timelines["kinetic"] = tl;
+    </script>
+  </body>
+</html>

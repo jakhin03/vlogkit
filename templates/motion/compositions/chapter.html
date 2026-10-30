@@ -1,0 +1,78 @@
+<!-- Chapter card kiểu "biên bản" (Edit/style.md): tờ giấy nghiêng −2°, "NGÀY n", dòng nội dung có phần gạch xoá -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"day","type":"string","label":"Ngày","default":"NGÀY 1"},
+    {"id":"date","type":"string","label":"Thứ, ngày","default":"Thứ Sáu · 23/10/2026"},
+    {"id":"strike","type":"string","label":"Nội dung bị gạch","default":"Đi công tác"},
+    {"id":"memo","type":"string","label":"Nội dung thật","default":"à nhầm, đi chơi"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --orange: #ff7a1a; --red: #e5342b; --ink: #141414; --paper: #fff8ef; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; color: var(--ink); }
+      #c-sheet {
+        position: absolute; left: 330px; top: 250px; width: 1060px; padding: 44px 60px 48px;
+        background: var(--paper); border: 6px solid var(--ink); box-shadow: 16px 16px 0 var(--ink);
+        transform-origin: 30% 80%;
+      }
+      #c-head { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 28px; letter-spacing: 0.22em; padding-bottom: 14px; border-bottom: 4px solid var(--ink); }
+      #c-head-tag { background: var(--sun); padding: 4px 14px; border: 3px solid var(--ink); letter-spacing: 0.1em; }
+      #c-day { font-weight: 900; font-size: 160px; line-height: 1; margin: 26px 0 6px; letter-spacing: 0.01em; }
+      #c-day-mark { display: inline-block; background: linear-gradient(transparent 58%, var(--sun) 58%, var(--sun) 92%, transparent 92%); padding: 0 8px; }
+      #c-date { font-weight: 700; font-size: 38px; color: var(--orange); margin-bottom: 26px; }
+      #c-memo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 18px; font-weight: 800; font-size: 46px; line-height: 1.3; }
+      #c-memo-label { font-weight: 700; opacity: 0.6; }
+      #c-strike { position: relative; }
+      #c-strike-bar { position: absolute; left: -6px; right: -6px; top: 54%; height: 8px; background: var(--red); transform-origin: 0 50%; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="chapter" data-width="1920" data-height="1080" data-start="0" data-duration="3">
+      <div id="c-clip" class="clip" data-start="0" data-duration="3" data-track-index="0" data-track-kind="graphics">
+        <div id="c-sheet">
+          <div id="c-head"><span>BIÊN BẢN CHUYẾN ĐI</span><span id="c-head-tag">HÒA BÌNH 2026</span></div>
+          <div id="c-day"><span id="c-day-mark" data-var-text="day">NGÀY 1</span></div>
+          <div id="c-date" data-var-text="date">Thứ Sáu · 23/10/2026</div>
+          <div id="c-memo">
+            <span id="c-memo-label">Nội dung:</span>
+            <span id="c-strike"><span id="c-strike-text" data-var-text="strike">Đi công tác</span><span id="c-strike-bar"></span></span>
+            <span id="c-memo-text" data-var-text="memo">à nhầm, đi chơi</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      if (v.day) document.getElementById("c-day-mark").textContent = v.day;
+      if (v.date) document.getElementById("c-date").textContent = v.date;
+      if (v.memo) document.getElementById("c-memo-text").textContent = v.memo;
+      if (v.strike) document.getElementById("c-strike-text").textContent = v.strike;
+      else if (v.strike === "") document.getElementById("c-strike").style.display = "none";
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set("#c-sheet", { y: 700, rotation: 8, opacity: 1 });
+      gsap.set(["#c-head", "#c-day", "#c-date", "#c-memo"], { opacity: 0, y: 24 });
+      gsap.set("#c-strike-bar", { scaleX: 0 });
+      gsap.set("#c-memo-text", { opacity: 0, x: -16 });
+      // Tờ biên bản trượt lên từ dưới, nghiêng về −2°
+      tl.to("#c-sheet", { y: 0, rotation: -2, duration: 0.5, ease: "back.out(1.2)" }, 0);
+      tl.to(["#c-head", "#c-day", "#c-date", "#c-memo"], { opacity: 1, y: 0, duration: 0.3, stagger: 0.08, ease: "power2.out" }, 0.3);
+      tl.to("#c-strike-bar", { scaleX: 1, duration: 0.25, ease: "power2.inOut" }, 1.0);
+      tl.to("#c-memo-text", { opacity: 1, x: 0, duration: 0.25, ease: "back.out(2)" }, 1.25);
+      tl.to("#c-sheet", { rotation: -1.4, duration: 1.2, ease: "sine.inOut" }, 1.3);
+      tl.to("#c-sheet", { y: -760, rotation: -6, duration: 0.38, ease: "power3.in" }, 2.58);
+      window.__timelines["chapter"] = tl;
+    </script>
+  </body>
+</html>

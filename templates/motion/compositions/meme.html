@@ -1,0 +1,91 @@
+<!-- Chú thích meme (Edit/style.md): khối màu nghiêng −3°, pop-in 0.15 s, đứng ~1.8 s -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"text","type":"string","label":"Chữ chính","default":"Chuyện gì đã xảy ra?"},
+    {"id":"strike","type":"string","label":"Chữ gạch xoá (đứng trước)","default":""},
+    {"id":"sub","type":"string","label":"Dòng phụ","default":""},
+    {"id":"bg","type":"enum","label":"Nền","default":"sun","options":[{"value":"sun","label":"Vàng"},{"value":"orange","label":"Cam"},{"value":"teal","label":"Xanh"},{"value":"red","label":"Đỏ"},{"value":"ink","label":"Đen"}]},
+    {"id":"hold","type":"number","label":"Giây bắt đầu thoát (mặc định 1.98; > 1.98 cần comp meme_long)","default":1.98},
+    {"id":"pos","type":"enum","label":"Vị trí","default":"bottom","options":[{"value":"top","label":"Trên"},{"value":"center","label":"Giữa"},{"value":"bottom","label":"Dưới"}]},
+    {"id":"side","type":"enum","label":"Căn ngang","default":"center","options":[{"value":"center","label":"Giữa"},{"value":"left","label":"Trái"},{"value":"right","label":"Phải"}]}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --orange: #ff7a1a; --teal: #12b5a6; --red: #e5342b; --ink: #141414; --white: #ffffff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; }
+      #m-wrap { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+      #m-wrap.top { top: 150px; }
+      #m-wrap.center { top: 50%; margin-top: -90px; }
+      #m-wrap.bottom { bottom: 190px; }
+      #m-card {
+        display: inline-flex; flex-direction: column; align-items: center; gap: 6px;
+        padding: 22px 46px 26px; border: 6px solid var(--ink); box-shadow: 12px 12px 0 var(--ink);
+        background: var(--sun); color: var(--ink); transform-origin: 50% 60%;
+        font-family: "Be Vietnam Pro", sans-serif; max-width: 1500px;
+      }
+      #m-card.orange { background: var(--orange); color: var(--white); }
+      #m-card.teal { background: var(--teal); color: var(--white); }
+      #m-card.red { background: var(--red); color: var(--white); }
+      #m-card.ink { background: var(--ink); color: var(--sun); border-color: var(--sun); box-shadow: 12px 12px 0 var(--sun); }
+      #m-line { display: flex; align-items: baseline; justify-content: center; gap: 26px; }
+      #m-strike { position: relative; font-weight: 900; font-size: 52px; opacity: 0.75; }
+      #m-strike-bar { position: absolute; left: -6px; right: -6px; top: 52%; height: 9px; background: var(--red); transform-origin: 0 50%; }
+      #m-card.red #m-strike-bar { background: var(--ink); }
+      #m-text { white-space: pre-line; font-weight: 900; font-size: 68px; line-height: 1.12; text-align: center; max-width: 1400px; }
+      #m-sub { font-weight: 700; font-size: 34px; line-height: 1.2; opacity: 0.9; white-space: pre; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="meme" data-width="1920" data-height="1080" data-start="0" data-duration="2.2" data-layout-allow-overflow>
+      <div id="m-clip" class="clip" data-start="0" data-duration="2.2" data-track-index="0" data-track-kind="graphics">
+        <div id="m-wrap" class="bottom">
+          <div id="m-card">
+            <div id="m-line">
+              <div id="m-strike"><span id="m-strike-text" data-var-text="strike"></span><div id="m-strike-bar"></div></div>
+              <div id="m-text" data-var-text="text">Chuyện gì đã xảy ra?</div>
+            </div>
+            <div id="m-sub" data-var-text="sub"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      var wrap = document.getElementById("m-wrap");
+      var card = document.getElementById("m-card");
+      wrap.className = v.pos || "bottom";
+      if (v.side === "left") { wrap.style.justifyContent = "flex-start"; wrap.style.paddingLeft = "80px"; }
+      else if (v.side === "right") { wrap.style.justifyContent = "flex-end"; wrap.style.paddingRight = "80px"; }
+      if (v.bg && v.bg !== "sun") card.classList.add(v.bg);
+      if (v.text) document.getElementById("m-text").textContent = v.text;
+      if (v.strike) document.getElementById("m-strike-text").textContent = v.strike;
+      else document.getElementById("m-strike").style.display = "none";
+      if (v.sub) document.getElementById("m-sub").textContent = v.sub;
+      else document.getElementById("m-sub").style.display = "none";
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set(card, { scale: 0.6, rotation: -3, opacity: 0 });
+      gsap.set("#m-strike-bar", { scaleX: 0 });
+      // Pop-in 0.15 s: 0.6 → 1.05 → 1
+      tl.to(card, { scale: 1.05, opacity: 1, duration: 0.1, ease: "power2.out" }, 0);
+      tl.to(card, { scale: 1, duration: 0.08, ease: "power1.inOut" }, 0.1);
+      // Gạch xoá chạy qua chữ cũ sau khi khối đã đứng
+      tl.to("#m-strike-bar", { scaleX: 1, duration: 0.22, ease: "power2.inOut" }, 0.3);
+      // Nhún nhẹ để khối không chết khi đứng
+      var H = (v.hold !== undefined && Number(v.hold) > 0.6) ? Number(v.hold) : 1.98;
+      tl.to(card, { rotation: -2.2, duration: Math.max(0.4, H - 0.38), ease: "sine.inOut" }, 0.2);
+      tl.to(card, { scale: 0.85, opacity: 0, duration: 0.15, ease: "power2.in" }, H);
+      window.__timelines["meme"] = tl;
+    </script>
+  </body>
+</html>

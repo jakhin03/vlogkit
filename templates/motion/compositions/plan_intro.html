@@ -1,0 +1,291 @@
+<!-- PLAN INTRO (v5.4): cảnh nguyên khung 14.5 s, nền đặc. "BẢN KẾ HOẠCH · Kiến trúc sư: Khánh chiên gia".
+     0-3.5 tập 4 trang lật; 1.9-6.3 tam giác Hà Nội - Kim Bôi - TP. Hòa Bình (journey_geo.js) + 3 thẻ chặng;
+     6.4-10.4 năm thẻ số "có tâm có tầm"; 10.7 con dấu ĐÃ DUYỆT; 12 teaser. Không có tên người nào khác trên màn hình. -->
+<!doctype html>
+<html lang="vi" data-composition-variables='[{"id":"unused","type":"string","label":"(không dùng)","default":""}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="compositions/components/journey_geo.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --orange: #ff7a1a; --teal: #12b5a6; --red: #e5342b; --ink: #141414; --paper: #fff8ef; --green: #14a85a; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0e6d66; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: "Be Vietnam Pro", sans-serif; color: var(--ink);
+        background-color: #0e6d66;
+        background-image: linear-gradient(rgba(255,255,255,.07) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,.07) 2px, transparent 2px);
+        background-size: 60px 60px; }
+      #blob1 { position: absolute; left: -200px; top: 620px; width: 700px; height: 700px; border-radius: 50%; background: #0a8a80; opacity: .55; }
+      #blob2 { position: absolute; right: -240px; top: -260px; width: 700px; height: 700px; border-radius: 50%; background: #ffd23f; opacity: .16; }
+      .abs { position: absolute; }
+      /* tiêu đề */
+      #ttl { left: 70px; top: 40px; height: 150px; width: 800px; background: var(--sun); border: 7px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); transform: rotate(-1.5deg); display: flex; align-items: center; justify-content: center; }
+      #ttl span { font-weight: 900; font-size: 104px; letter-spacing: -1px; white-space: nowrap; }
+      #arch { left: 930px; top: 40px; height: 74px; background: var(--ink); color: #fff; padding: 0 28px; display: flex; align-items: center; gap: 16px; border: 5px solid #fff; transform: rotate(1deg); white-space: nowrap; }
+      #arch small { font-weight: 700; font-size: 30px; color: var(--sun); }
+      #arch b { font-weight: 900; font-size: 44px; }
+      #tam { left: 930px; top: 128px; display: flex; gap: 16px; }
+      .tamchip { font-weight: 900; font-size: 44px; padding: 0 24px 4px; border: 5px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); color: #fff; }
+      #tam .a { background: var(--red); transform: rotate(-3deg); } #tam .b { background: var(--orange); transform: rotate(2deg); }
+      /* xấp giấy */
+      #stackwrap { left: 70px; top: 270px; width: 560px; height: 760px; }
+      #stk { left: 0; top: 52px; width: 540px; height: 700px; perspective: 1400px; }
+      .pg { position: absolute; left: 0; top: 0; width: 540px; height: 700px; background: var(--paper); border: 6px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); transform-origin: 0% 50%; overflow: hidden; }
+      .pg .hd { height: 78px; border-bottom: 6px solid var(--ink); color: #fff; font-weight: 900; font-size: 36px; display: flex; align-items: center; padding: 0 22px; }
+      .pg .bd { padding: 18px 22px; display: flex; flex-direction: column; gap: 13px; }
+      .pg .ln { display: flex; align-items: center; gap: 12px; height: 34px; }
+      .pg .ln i { display: block; height: 14px; border-radius: 7px; background: #cfc6b6; }
+      .pg .ln b { font-weight: 900; font-size: 25px; min-width: 84px; }
+      .pg .ln em { font-style: normal; font-weight: 800; font-size: 25px; }
+      .pg .no { position: absolute; right: 18px; bottom: 10px; font-weight: 900; font-size: 26px; color: #8a8070; }
+      #pgcnt { left: 0; top: 0; height: 56px; }
+      #pgcnt div { position: absolute; left: 0; top: 0; background: var(--ink); color: var(--sun); font-weight: 900; font-size: 34px; padding: 4px 20px 6px; white-space: nowrap; border: 4px solid #fff; transform: rotate(-2deg); }
+      /* bản đồ */
+      #mapcard { left: 700px; top: 270px; width: 1150px; height: 400px; background: var(--paper); border: 7px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); }
+      #mapcard .h { height: 50px; background: var(--teal); border-bottom: 6px solid var(--ink); color: #fff; font-weight: 900; font-size: 28px; letter-spacing: 1px; display: flex; align-items: center; padding: 0 18px; }
+      #msvg { display: block; background: #e7f4dc; }
+      #total { left: 24px; top: 296px; background: var(--sun); border: 5px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); font-weight: 900; font-size: 36px; padding: 2px 20px 6px; transform: rotate(2deg); white-space: nowrap; }
+      .dayc { position: absolute; top: 710px; width: 366px; height: 320px; background: var(--paper); border: 6px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); }
+      .dayc .t { height: 52px; color: #fff; font-weight: 900; font-size: 28px; display: flex; align-items: center; padding: 0 16px; border-bottom: 6px solid var(--ink); }
+      .dayc .rt { font-weight: 800; font-size: 24px; padding: 10px 16px 0; color: #5a5040; white-space: nowrap; }
+      .dayc .km { font-weight: 900; font-size: 70px; line-height: 1; padding: 4px 16px 6px; }
+      .dayc .km small { font-size: 34px; }
+      .dayc .r { font-weight: 800; font-size: 24px; line-height: 1.25; padding: 3px 16px; white-space: nowrap; }
+      .dayc .r b { font-weight: 900; color: var(--red); }
+      /* hàng số */
+      .row { position: absolute; left: 700px; width: 1150px; height: 140px; }
+      .row .n { position: absolute; left: 0; top: 0; width: 340px; height: 140px; border: 6px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 80px; white-space: nowrap; }
+      .row .l { position: absolute; left: 368px; top: 0; width: 782px; height: 140px; background: var(--paper); border: 6px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); padding: 18px 24px; display: flex; flex-direction: column; justify-content: center; }
+      .row .l b { font-weight: 900; font-size: 42px; line-height: 1.1; white-space: nowrap; }
+      .row .l span { font-weight: 700; font-size: 29px; line-height: 1.25; margin-top: 4px; white-space: nowrap; }
+      #ghost { position: absolute; right: 18px; top: 12px; }
+      /* kết */
+      #stamp { left: 770px; top: 360px; width: 980px; padding: 14px; border: 14px solid var(--green); border-radius: 22px; background: rgba(255,248,239,.96); }
+      #stamp .in { border: 5px solid var(--green); border-radius: 10px; padding: 14px 30px; display: flex; align-items: center; gap: 34px; justify-content: center; color: var(--green); }
+      #stamp .t { font-weight: 900; font-size: 128px; line-height: 1; letter-spacing: 3px; white-space: nowrap; }
+      #stamp .s { text-align: center; font-weight: 800; font-size: 32px; letter-spacing: .22em; color: var(--green); margin-top: 4px; }
+      #flash { left: 0; top: 0; width: 1920px; height: 1080px; background: #fff; opacity: 0; }
+      .tz { background: var(--sun); border: 6px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); font-weight: 900; font-size: 64px; padding: 4px 26px 10px; white-space: nowrap; }
+      #tz1 { left: 790px; top: 760px; transform: rotate(-2deg); }
+      #tz2 { left: 1010px; top: 880px; background: var(--red); color: #fff; transform: rotate(1.5deg); font-size: 72px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="plan_intro" data-width="1920" data-height="1080" data-start="0" data-duration="14.5" data-layout-allow-overflow>
+      <div id="p-clip" class="clip" data-start="0" data-duration="14.5" data-track-index="0" data-track-kind="graphics">
+        <div id="blob1"></div><div id="blob2"></div>
+        <div id="ttl" class="abs"><span>BẢN KẾ HOẠCH</span></div>
+        <div id="arch" class="abs"><small>Kiến trúc sư:</small><b>Khánh chiên gia</b></div>
+        <div id="tam" class="abs"><div class="tamchip a">CÓ TÂM</div><div class="tamchip b">CÓ TẦM</div></div>
+
+        <div id="stackwrap" class="abs">
+          <div id="pgcnt" class="abs"></div>
+          <div id="stk" class="abs"></div>
+        </div>
+
+        <div id="mapcard" class="abs">
+          <div class="h">LỘ TRÌNH 3 CHẶNG · 2 NGÀY 1 ĐÊM</div>
+          <svg id="msvg" width="1138" height="338" viewBox="0 0 1138 338" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div id="total" class="abs">TỔNG <span id="totn">0</span> km</div>
+        </div>
+        <div id="d0" class="dayc" style="left:700px"></div>
+        <div id="d1" class="dayc" style="left:1092px"></div>
+        <div id="d2" class="dayc" style="left:1484px"></div>
+
+        <div id="rows"></div>
+
+        <div id="stamp" class="abs">
+          <div class="in">
+            <div class="t">ĐÃ DUYỆT</div>
+            <svg width="120" height="120" viewBox="0 0 150 150"><circle cx="75" cy="75" r="66" fill="none" stroke="#14a85a" stroke-width="12"/><polyline id="chk" points="40,78 66,104 112,48" fill="none" stroke="#14a85a" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="s">KHÁNH CHIÊN GIA · KIẾN TRÚC SƯ</div>
+        </div>
+        <div id="tz1" class="tz abs">Kế hoạch hoàn hảo.</div>
+        <div id="tz2" class="tz abs">Thực tế thì…</div>
+        <div id="flash" class="abs"></div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var JGx = window.JG, tl = gsap.timeline({ paused: true });
+      var E = function (id) { return document.getElementById(id); };
+
+      /* ---------- xấp 4 trang ---------- */
+      var ghostSvg = '<svg width="64" height="64" viewBox="0 0 64 64"><path d="M10 58V28C10 13 20 5 32 5s22 8 22 23v30l-7-6-7 6-8-6-8 6-7-6z" fill="#fff" stroke="#141414" stroke-width="4" stroke-linejoin="round"/><ellipse cx="24" cy="28" rx="4" ry="6" fill="#141414"/><ellipse cx="40" cy="28" rx="4" ry="6" fill="#141414"/><ellipse cx="32" cy="42" rx="4" ry="5" fill="#141414"/></svg>';
+      function lines(arr) { return arr.map(function (r) { return '<div class="ln"><b>' + r[0] + '</b>' + (r[2] ? '<em>' + r[1] + '</em>' : '<i style="width:' + r[1] + 'px"></i>') + '</div>'; }).join(""); }
+      var PAGES = [
+        { c: "#12b5a6", h: "LỊCH TRÌNH · 2N1Đ", b: lines([["12h30", "Thuê xe tự lái", 1], ["14h20", "An Lạc Eco Farm", 1], ["7h30", "Buffet sáng", 1], ["11h", "Ăn trưa", 1], ["14h30", "Thủy điện", 1], ["17h30", "Trọng Trang", 1], ["20h", "Trà đá giao lưu", 1], ["13h", "Giải tán", 1]]) },
+        { c: "#ff7a1a", h: "THUYẾT MINH", b: '<div style="position:absolute;right:22px;top:92px">' + ghostSvg + '</div>' + lines([["", "Đồi Ông Tượng", 1], ["", "79 bậc · 400 tấn", 1], ["", "Đẻ đất đẻ nước", 1], ["", "Văn hóa Mường", 1], ["", "Hiện tượng đầu thai", 1], ["", 360], ["", 420], ["", 300]]) },
+        { c: "#ffd23f", h: "NGÀY 2 · CHI PHÍ", b: lines([["7h", "Ăn sáng, trả xe", 1], ["9h", "Chơi PES", 1], ["13h", "Giải tán", 1], ["", 380], ["", 330]]) + '<div style="margin-top:20px;font-weight:900;font-size:40px;line-height:1.1">Tổng chi phí<br>dự tính <span style="color:#e5342b">2000k</span></div>' },
+        { c: "#e5342b", h: "DỰ PHÒNG", b: lines([["", "Nem chua Gốc Bàng", 1], ["", "Fly tea", 1], ["", "Bánh gối", 1], ["", 400], ["", 340], ["", 380], ["", 300], ["", 360]]) }
+      ];
+      var stk = E("stk"), pgEls = [];
+      PAGES.forEach(function (p, i) {
+        var d = document.createElement("div"); d.className = "pg";
+        d.innerHTML = '<div class="hd" style="background:' + p.c + ';' + (p.c === "#ffd23f" ? "color:#141414" : "") + '">' + p.h + '</div><div class="bd">' + p.b + '</div><div class="no">' + (i + 1) + '/4</div>';
+        d.style.zIndex = 10 - i; stk.appendChild(d); pgEls.push(d);
+      });
+      var rest = [0, 2.2, -2.6, 1.6];
+      pgEls.forEach(function (d, i) { gsap.set(d, { rotation: rest[i], transformPerspective: 1400 }); });
+      var cnt = E("pgcnt");
+      ["TRANG 1/4", "TRANG 2/4", "TRANG 3/4", "TRANG 4/4"].forEach(function (s) { var x = document.createElement("div"); x.textContent = s; x.style.opacity = 0; cnt.appendChild(x); });
+      var cntEls = cnt.children;
+
+      /* ---------- bản đồ ---------- */
+      var BOX = { x: 0, y: 0, w: 1138, h: 338, pad: 90 }, msvg = E("msvg"), html = "";
+      html += '<polygon points="0,338 0,200 90,120 190,210 290,150 420,338" fill="#b9dca6" stroke="#141414" stroke-opacity=".25" stroke-width="4"/>';
+      html += '<polygon points="760,338 880,230 960,290 1040,190 1138,250 1138,338" fill="#b9dca6" stroke="#141414" stroke-opacity=".25" stroke-width="4"/>';
+      var legKeys = ["hn_kb", "kb_hb", "hb_hn"], LG = {};
+      legKeys.forEach(function (k) {
+        var L = JGx.leg(k, BOX); LG[k] = L;
+        html += '<path d="' + L.d + '" fill="none" stroke="#141414" stroke-opacity=".4" stroke-width="6" stroke-dasharray="4 14" stroke-linecap="round"/>';
+        html += '<path id="e_' + k + '" d="' + L.d + '" fill="none" stroke="#141414" stroke-width="20" stroke-linecap="round"/><path id="f_' + k + '" d="' + L.d + '" fill="none" stroke="#ffd23f" stroke-width="11" stroke-linecap="round"/>';
+      });
+      var lab = { hn: { dy: 12, dx: 28, an: "start" }, hb: { dy: -26 }, kb: { dy: 52 } };
+      Object.keys(JGx.NODES).forEach(function (k) {
+        var p = JGx.point(JGx.NODES[k], BOX);
+        html += '<g id="n_' + k + '"><circle cx="' + p.x + '" cy="' + p.y + '" r="16" fill="#fff" stroke="#141414" stroke-width="6"/></g>';
+        html += '<text x="' + (p.x + (lab[k].dx || 0)) + '" y="' + (p.y + lab[k].dy) + '" text-anchor="' + (lab[k].an || "middle") + '" font-family="Be Vietnam Pro" font-weight="900" font-size="30" fill="#141414" stroke="#e7f4dc" stroke-width="6" paint-order="stroke">' + JGx.NODES[k].name + '</text>';
+      });
+      html += '<g id="kmtags"></g><g id="mcar"></g>';
+      msvg.innerHTML = html;
+      E("mcar").innerHTML = '<g id="mcarin">' + JGx.car(0.55, "mcb") + '</g>';
+      // nhãn km trên đường (đặt lệch ra ngoài tam giác)
+      var KMS = { hn_kb: "73.5 km", kb_hb: "35.7 km", hb_hn: "72.6 km" }, kmEls = {};
+      var cx = (JGx.point(JGx.NODES.hn, BOX).x + JGx.point(JGx.NODES.kb, BOX).x + JGx.point(JGx.NODES.hb, BOX).x) / 3, cy = (JGx.point(JGx.NODES.hn, BOX).y + JGx.point(JGx.NODES.kb, BOX).y + JGx.point(JGx.NODES.hb, BOX).y) / 3;
+      legKeys.forEach(function (k) {
+        var path = E("e_" + k), m = path.getPointAtLength(path.getTotalLength() / 2), dx = m.x - cx, dy = m.y - cy, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        var tx = m.x + dx / d * 8, ty = m.y + dy / d * 8 + 6;
+        var g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.innerHTML = '<rect x="' + (tx - 66) + '" y="' + (ty - 32) + '" width="132" height="46" rx="4" fill="#ffd23f" stroke="#141414" stroke-width="5"/><text x="' + tx + '" y="' + (ty + 3) + '" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="900" font-size="28" fill="#141414">' + KMS[k] + '</text>';
+        g.setAttribute("data-o", tx.toFixed(1) + " " + (ty - 10).toFixed(1)); E("kmtags").appendChild(g); kmEls[k] = g;
+      });
+
+      /* ---------- thẻ chặng ---------- */
+      var DAYS = [
+        { id: "d0", c: "#12b5a6", t: "CHIỀU 0", rt: "Hà Nội → Kim Bôi", km: 73.5, r: ["<b>12h30</b> Thuê xe tự lái", "<b>14h20</b> An Lạc Eco Farm", "Xe tự lái, đi 1h50"] },
+        { id: "d1", c: "#ff7a1a", t: "NGÀY 1", rt: "Kim Bôi → TP. Hòa Bình", km: 35.7, r: ["<b>7h30</b> Buffet sáng", "<b>14h30</b> Thủy điện Hòa Bình", "<b>17h30</b> Ăn tối Trọng Trang"] },
+        { id: "d2", c: "#e5342b", t: "NGÀY 2", rt: "TP. Hòa Bình → Hà Nội", km: 72.6, r: ["<b>7h</b> Ăn sáng, trả xe máy", "<b>9h</b> Chơi PES, dạo phố", "<b>13h</b> Giải tán, về nhà"] }
+      ];
+      DAYS.forEach(function (d) {
+        E(d.id).innerHTML = '<div class="t" style="background:' + d.c + '">' + d.t + '</div><div class="rt">' + d.rt + '</div><div class="km"><span id="kn_' + d.id + '">0</span><small> km</small></div>' + d.r.map(function (s) { return '<div class="r">' + s + '</div>'; }).join("");
+      });
+
+      /* ---------- hàng số "có tâm có tầm" ---------- */
+      var ROWS = [
+        { n: "4", u: " trang", c: "#ffd23f", tc: "#141414", t: "KẾ HOẠCH DÀI 4 TRANG", s: "Từng giờ, từng km, từng con đường" },
+        { n: "182", u: " km", c: "#12b5a6", tc: "#fff", t: "3 CHẶNG ĐƯỜNG, TÍNH TỪNG KM", s: "73.5 + 35.7 + 72.6 ≈ 182 km" },
+        { n: "10+", u: "", c: "#ff7a1a", tc: "#fff", t: "QUÁN DỰ PHÒNG", s: "Có địa chỉ, có giá, có cả review" },
+        { n: "1", u: " trang", c: "#e5342b", tc: "#fff", t: "TRANG THUYẾT MINH LỊCH SỬ", s: "Văn hóa Mường… kể cả đầu thai", ghost: 1 },
+        { n: "2.000k", u: "", c: "#fff8ef", tc: "#141414", t: "CHI PHÍ DỰ TÍNH", s: "Tính tới từng nghìn đồng" }
+      ];
+      var rowsEl = E("rows");
+      ROWS.forEach(function (r, i) {
+        var d = document.createElement("div"); d.className = "row"; d.id = "row" + i; d.style.top = (270 + i * 155) + "px";
+        d.innerHTML = '<div class="n" style="background:' + r.c + ';color:' + r.tc + '"><span id="rn' + i + '">' + r.n + '</span></div><div class="l"><b>' + r.t + '</b><span>' + r.s + '</span>' + (r.ghost ? '<div id="ghost">' + ghostSvg + '</div>' : '') + '</div>';
+        rowsEl.appendChild(d);
+      });
+
+      /* ---------- hoạt ảnh ---------- */
+      gsap.set("#blob1,#blob2", { scale: 0.8 });
+      tl.to("#blob1,#blob2", { scale: 1, duration: 14, ease: "none" }, 0);
+      // tiêu đề
+      gsap.set("#ttl", { x: -900 }); tl.to("#ttl", { x: 0, duration: 0.45, ease: "back.out(1.4)" }, 0.1);
+      gsap.set("#arch", { scale: 2.2, opacity: 0 });
+      tl.to("#arch", { scale: 1, opacity: 1, duration: 0.18, ease: "power3.in" }, 0.7);
+      tl.to("#arch", { x: 5, y: -4, duration: 0.04, yoyo: true, repeat: 3, ease: "none" }, 0.88);
+      // xấp giấy rơi xuống
+      gsap.set("#stackwrap", { y: -60, opacity: 0 });
+      tl.to("#stackwrap", { y: 0, opacity: 1, duration: 0.4, ease: "back.out(1.5)" }, 0.9);
+      tl.set(cntEls[0], { opacity: 1 }, 1.0);
+      [1.7, 2.35, 3.0].forEach(function (t, i) {
+        tl.to(pgEls[i], { rotationY: -100, opacity: 0, duration: 0.5, ease: "power2.in" }, t);
+        tl.set(cntEls[i], { opacity: 0 }, t + 0.25);
+        tl.set(cntEls[i + 1], { opacity: 1 }, t + 0.25);
+      });
+      tl.to(pgEls[3], { rotation: 0, duration: 0.3, ease: "power2.out" }, 3.5);
+      // bản đồ
+      gsap.set("#mapcard", { x: 160, opacity: 0 });
+      tl.to("#mapcard", { x: 0, opacity: 1, duration: 0.4, ease: "back.out(1.4)" }, 1.4);
+      var T0 = [2.0, 3.8, 5.0], TD = [1.5, 1.0, 1.5];
+      legKeys.forEach(function (k, i) {
+        var e = E("e_" + k), f = E("f_" + k), L = e.getTotalLength();
+        [e, f].forEach(function (p) { p.setAttribute("stroke-dasharray", L); p.setAttribute("stroke-dashoffset", L); });
+        tl.to([e, f], { attr: { "stroke-dashoffset": 0 }, duration: TD[i], ease: "power1.inOut" }, T0[i]);
+        gsap.set(kmEls[k], { opacity: 0, scale: 0.4, svgOrigin: kmEls[k].getAttribute("data-o") });
+        tl.to(kmEls[k], { opacity: 1, scale: 1, duration: 0.25, ease: "back.out(2.5)" }, T0[i] + TD[i] - 0.05);
+        // thẻ chặng
+        var dc = E("d" + i);
+        gsap.set(dc, { y: 70, opacity: 0, rotation: i === 1 ? 1.2 : -1.2 });
+        tl.to(dc, { y: 0, opacity: 1, duration: 0.35, ease: "back.out(1.6)" }, T0[i] - 0.1);
+        var o = { v: 0 }, el = E("kn_d" + i);
+        tl.to(o, { v: DAYS[i].km, duration: TD[i], ease: "power1.out", onUpdate: function () { el.textContent = o.v.toFixed(1); } }, T0[i]);
+      });
+      // xe chạy theo ba chặng
+      var car = E("mcarin"), prog = { p: 0 }, segIdx = 0;
+      var CP = {};   // lấy mẫu vị trí xe lúc dựng (không đo DOM trong callback)
+      legKeys.forEach(function (k) {
+        var path = E("e_" + k), len = path.getTotalLength(), arr = [];
+        for (var q = 0; q <= 120; q++) {
+          var l = len * q / 120, pt = path.getPointAtLength(l), pa = path.getPointAtLength(Math.min(len, l + 3)), pb = path.getPointAtLength(Math.max(0, l - 3));
+          var dx = pa.x - pb.x, dy = pa.y - pb.y, th = Math.atan2(dy, dx) * 180 / Math.PI, left = dx < 0;
+          var r = left ? th - 180 : th; if (r > 180) r -= 360; if (r < -180) r += 360; r = Math.max(-28, Math.min(28, r));
+          arr.push("translate(" + pt.x.toFixed(1) + "," + (pt.y - 4).toFixed(1) + ") rotate(" + r.toFixed(1) + ") scale(" + (left ? -1 : 1) + ",1)");
+        }
+        CP[k] = arr;
+      });
+      function placeCar(k, p) { car.setAttribute("transform", CP[k][Math.max(0, Math.min(120, Math.round(p * 120)))]); }
+      gsap.set("#mcar", { opacity: 0 });
+      placeCar("hn_kb", 0);
+      tl.set("#mcar", { opacity: 1 }, T0[0] - 0.05);
+      legKeys.forEach(function (k, i) {
+        var o = { p: 0 };
+        tl.to(o, { p: 1, duration: TD[i], ease: "power1.inOut", onUpdate: function () { placeCar(k, o.p); } }, T0[i]);
+        // rung nhẹ khi chạy
+        tl.to("#mcb", { y: -3, duration: 0.09, yoyo: true, repeat: Math.round(TD[i] / 0.09) - 1, ease: "none" }, T0[i]);
+      });
+      gsap.set("#total", { opacity: 0, scale: 0.4 });
+      var tot = { v: 0 };
+      tl.to("#total", { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2.4)" }, 6.3);
+      tl.to(tot, { v: 182, duration: 0.55, ease: "power1.out", onUpdate: function () { E("totn").textContent = Math.round(tot.v); } }, 6.3);
+      // chuyển sang hàng số
+      tl.to(["#mapcard", "#d0", "#d1", "#d2"], { x: 90, opacity: 0, duration: 0.3, ease: "power2.in" }, 7.1);
+      gsap.set("#tam .tamchip", { scale: 2, opacity: 0 });
+      tl.to("#tam .tamchip", { scale: 1, opacity: 1, duration: 0.16, ease: "power3.in", stagger: 0.28 }, 7.2);
+      var numAt = [7.45, 8.15, 8.85, 9.55, 10.25];
+      ROWS.forEach(function (r, i) {
+        var rw = E("row" + i);
+        gsap.set(rw, { x: 140, opacity: 0 });
+        tl.to(rw, { x: 0, opacity: 1, duration: 0.3, ease: "back.out(1.5)" }, numAt[i]);
+        if (i === 0 || i === 1 || i === 2 || i === 3) {
+          var base = parseFloat(r.n), o2 = { v: 0 }, el2 = E("rn" + i), plus = /\+/.test(r.n);
+          if (!plus) tl.to(o2, { v: base, duration: 0.5, ease: "power1.out", onUpdate: function () { el2.textContent = Math.round(o2.v) + (r.u || ""); } }, numAt[i] + 0.1);
+          else tl.to(o2, { v: 10, duration: 0.5, ease: "power1.out", onUpdate: function () { el2.textContent = Math.round(o2.v) + "+"; } }, numAt[i] + 0.1);
+        }
+      });
+      // đổi nhãn đơn vị số cuối của dòng 0..3 (đặt sau khi đếm xong)
+      tl.call(function () {}, [], 10.8);
+      // kết: ẩn hàng, đóng dấu
+      var rowsAll = ["#row0", "#row1", "#row2", "#row3", "#row4"];
+      tl.to(rowsAll, { x: 40, opacity: 0, duration: 0.25, ease: "power2.in", stagger: 0.04 }, 11.0);
+      tl.to("#tam", { opacity: 0, duration: 0.2 }, 11.0);
+      gsap.set("#stamp", { scale: 2.8, rotation: -22, opacity: 0, transformOrigin: "50% 50%" });
+      gsap.set("#chk", { attr: { "stroke-dasharray": 140, "stroke-dashoffset": 140 } });
+      tl.to("#stamp", { scale: 1, rotation: -7, opacity: 1, duration: 0.14, ease: "power3.in" }, 11.45);
+      tl.to("#flash", { opacity: 0.85, duration: 0.04 }, 11.58); tl.to("#flash", { opacity: 0, duration: 0.25 }, 11.62);
+      tl.to("#root", { x: 10, y: -8, duration: 0.04, yoyo: true, repeat: 5, ease: "none" }, 11.6);
+      tl.to("#stamp", { scale: 1.04, duration: 0.1, yoyo: true, repeat: 1, ease: "power1.out" }, 11.65);
+      tl.to("#chk", { attr: { "stroke-dashoffset": 0 }, duration: 0.3, ease: "power2.out" }, 11.75);
+      // teaser
+      gsap.set("#tz1", { scale: 0.5, opacity: 0, rotation: -2 }); gsap.set("#tz2", { scale: 0.5, opacity: 0 });
+      tl.to("#tz1", { scale: 1, opacity: 1, duration: 0.25, ease: "back.out(2)" }, 12.35);
+      tl.to("#tz2", { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2.4)" }, 13.2);
+      tl.to("#tz2", { rotation: 4, duration: 0.12, yoyo: true, repeat: 3, ease: "sine.inOut" }, 13.55);
+      window.__timelines["plan_intro"] = tl;
+    </script>
+  </body>
+</html>

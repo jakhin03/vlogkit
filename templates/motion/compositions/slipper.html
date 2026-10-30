@@ -1,0 +1,126 @@
+<!-- SLIPPER (v5 D2): dép rơi. Chớp trắng freeze, khoanh đỏ vào chiếc dép (x,y,r), quỹ đạo rơi nét đứt tới (x2,y2),
+     chữ "DÉP ƠI…" gõ dần, nhãn "BAY MÀU". 3.8 s. Dùng cùng renderer: slow-mo rồi freeze (xem motion_templates.md). -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"x","type":"number","label":"Dép: x","default":960},
+    {"id":"y","type":"number","label":"Dép: y","default":540},
+    {"id":"r","type":"number","label":"Bán kính vòng","default":110},
+    {"id":"x2","type":"number","label":"Điểm rơi x","default":1040},
+    {"id":"y2","type":"number","label":"Điểm rơi y","default":820},
+    {"id":"text","type":"string","label":"Chữ chính","default":"DÉP ƠI…"},
+    {"id":"tag","type":"string","label":"Nhãn nghiêng","default":"BAY MÀU"},
+    {"id":"sub","type":"string","label":"Dòng phụ","default":""},
+    {"id":"pos","type":"enum","label":"Chữ chính ở","default":"top","options":[{"value":"top","label":"Trên"},{"value":"bottom","label":"Dưới"}]},
+    {"id":"flash","type":"number","label":"Chớp trắng đầu (0/1)","default":1}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --red: #e5342b; --ink: #141414; --white: #fff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+      #frame { position: absolute; inset: 24px; border: 10px solid #fff; box-shadow: 0 0 0 4px var(--ink), inset 0 0 0 4px var(--ink); opacity: 0; }
+      #svg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
+      #main { position: absolute; left: 0; width: 1920px; text-align: center; font-weight: 900; font-size: 170px; line-height: 1; color: #fff; -webkit-text-stroke: 20px var(--ink); paint-order: stroke fill; text-shadow: 0 9px 0 var(--ink); white-space: nowrap; }
+      #main.top { top: 90px; } #main.bottom { bottom: 120px; }
+      #main span { display: inline-block; }
+      #tag { position: absolute; font-weight: 900; font-size: 58px; background: var(--red); color: #fff; border: 6px solid var(--ink); box-shadow: 9px 9px 0 var(--ink); padding: 6px 26px 10px; white-space: nowrap; }
+      #sub { position: absolute; left: 0; width: 1920px; text-align: center; }
+      #sub span { display: inline-block; background: var(--ink); color: #fff; font-weight: 700; font-size: 38px; padding: 8px 24px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="slipper" data-width="1920" data-height="1080" data-start="0" data-duration="3.8" data-layout-allow-overflow>
+      <div id="s-clip" class="clip" data-start="0" data-duration="3.8" data-track-index="0" data-track-kind="graphics">
+        <div id="flash"></div><div id="frame"></div>
+        <svg id="svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+          <g id="g" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path id="trail-ink" stroke="#141414" stroke-width="22" stroke-dasharray="26 22" />
+            <path id="trail" stroke="#ffd23f" stroke-width="12" stroke-dasharray="26 22" />
+            <polygon id="head-ink" fill="#141414" stroke="#141414" stroke-width="14" />
+            <polygon id="head" fill="#ffd23f" stroke="none" />
+            <path id="ring-ink" pathLength="1" stroke="#141414" stroke-width="22" />
+            <path id="ring" pathLength="1" stroke="#e5342b" stroke-width="12" />
+            <g id="lines" stroke="#141414" stroke-width="10"></g>
+          </g>
+        </svg>
+        <div id="main" class="top"></div>
+        <div id="tag"></div>
+        <div id="sub"><span></span></div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      function num(a, d) { a = Number(a); return isFinite(a) ? a : d; }
+      var X = num(v.x, 960), Y = num(v.y, 540), R = num(v.r, 110), X2 = num(v.x2, X + 80), Y2 = num(v.y2, Y + 280);
+      var pos = v.pos === "bottom" ? "bottom" : "top";
+      var main = document.getElementById("main"); main.className = pos;
+      var text = v.text || "DÉP ƠI…";
+      var m = text.match(/^(.*?)(…|\.{3})$/);
+      var parts = m && m[1] ? [m[1], "…"] : [text];
+      var spans = parts.map(function (p) { var s = document.createElement("span"); s.textContent = p; main.appendChild(s); return s; });
+      // vòng khoanh (hơi méo, đuôi chồng)
+      var pts = [], a0 = -Math.PI / 2 - 0.25, a1 = a0 + Math.PI * 2 + 0.55;
+      for (var i = 0; i <= 64; i++) { var a = a0 + (a1 - a0) * i / 64, k = 1 + 0.05 * i / 64; pts.push((X + Math.cos(a) * R * 1.08 * k).toFixed(1) + " " + (Y + Math.sin(a) * R * 0.94 * k).toFixed(1)); }
+      var rd = "M" + pts.join(" L");
+      ["ring", "ring-ink"].forEach(function (id) { document.getElementById(id).setAttribute("d", rd); });
+      // quỹ đạo rơi: từ mép vòng cong tới điểm rơi, mũi tên ở cuối
+      var dx = X2 - X, dy = Y2 - Y, L = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / L, uy = dy / L;
+      var sx = X + ux * (R + 14), sy = Y + uy * (R + 14);
+      var tipx = X2, tipy = Y2, bx = tipx - ux * 46, by = tipy - uy * 46;
+      var cx = (sx + bx) / 2 + 70, cy = (sy + by) / 2 - 20;
+      var td = "M" + sx.toFixed(1) + " " + sy.toFixed(1) + " Q" + cx.toFixed(1) + " " + cy.toFixed(1) + " " + bx.toFixed(1) + " " + by.toFixed(1);
+      ["trail", "trail-ink"].forEach(function (id) { document.getElementById(id).setAttribute("d", td); });
+      var px = -uy, py = ux;
+      var hp = tipx.toFixed(1) + "," + tipy.toFixed(1) + " " + (bx + px * 30).toFixed(1) + "," + (by + py * 30).toFixed(1) + " " + (bx - px * 30).toFixed(1) + "," + (by - py * 30).toFixed(1);
+      ["head", "head-ink"].forEach(function (id) { document.getElementById(id).setAttribute("points", hp); });
+      // vạch chuyển động phía trái vòng
+      var ls = "";
+      for (var q = 0; q < 5; q++) { var yy = Y - R * 0.8 + q * (R * 0.4); ls += '<line x1="' + (X - R * 1.5) + '" y1="' + yy + '" x2="' + (X - R * 1.5 - 70 - (q % 2) * 40) + '" y2="' + yy + '" stroke-linecap="round"/>'; }
+      document.getElementById("lines").innerHTML = ls;
+      // nhãn
+      var tag = document.getElementById("tag"); tag.textContent = v.tag || "";
+      if (!v.tag) tag.style.display = "none";
+      tag.style.left = Math.max(60, Math.min(1920 - 420, X2 + 90)) + "px";
+      tag.style.top = Math.max(260, Math.min(900, Y2 - 30)) + "px";
+      var sub = document.getElementById("sub"); sub.firstChild.textContent = v.sub || ""; if (!v.sub) sub.style.display = "none";
+      sub.style[pos === "top" ? "top" : "bottom"] = (pos === "top" ? 300 : 330) + "px";
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set(["#ring", "#ring-ink"], { strokeDasharray: 1, strokeDashoffset: 1 });
+      gsap.set(["#trail", "#trail-ink", "#head", "#head-ink", "#lines"], { opacity: 0 });
+      gsap.set(spans, { opacity: 0, scale: 0.3, y: 40, transformOrigin: "50% 80%" });
+      gsap.set(tag, { opacity: 0, scale: 2.2, rotation: -14 });
+      gsap.set(sub, { opacity: 0, y: 20 });
+      if (num(v.flash, 1)) {
+        tl.fromTo("#flash", { opacity: 0.75 }, { opacity: 0, duration: 0.28, ease: "power2.out" }, 0);
+        tl.to("#frame", { opacity: 1, duration: 0.05 }, 0);
+      }
+      tl.to(["#ring", "#ring-ink"], { strokeDashoffset: 0, duration: 0.45, ease: "power2.inOut" }, 0.12);
+      tl.to("#lines", { opacity: 1, duration: 0.1 }, 0.4);
+      tl.to("#lines", { opacity: 0, duration: 0.25 }, 0.8);
+      tl.to(spans[0], { opacity: 1, scale: 1, y: 0, duration: 0.3, ease: "back.out(2.2)" }, 0.45);
+      if (spans[1]) tl.to(spans[1], { opacity: 1, scale: 1, y: 0, duration: 0.3, ease: "back.out(2.5)" }, 0.95);
+      // quỹ đạo: hiện ra, nét đứt chạy theo hướng rơi
+      tl.to(["#trail", "#trail-ink"], { opacity: 1, duration: 0.1 }, 0.9);
+      tl.fromTo(["#trail", "#trail-ink"], { strokeDashoffset: 0 }, { strokeDashoffset: -240, duration: 2.6, ease: "none" }, 0.9);
+      tl.to(["#head", "#head-ink"], { opacity: 1, duration: 0.08 }, 1.25);
+      tl.to(tag, { opacity: 1, scale: 1, rotation: -8, duration: 0.14, ease: "power3.out" }, 1.45);
+      tl.to(tag, { rotation: -6, duration: 1.4, ease: "sine.inOut" }, 1.6);
+      tl.to(sub, { opacity: 1, y: 0, duration: 0.2 }, 1.8);
+      tl.to(["#ring", "#ring-ink"], { scale: 1.06, transformOrigin: X + "px " + Y + "px", duration: 0.35, yoyo: true, repeat: 3, ease: "sine.inOut" }, 0.7);
+      tl.to("#main", { rotation: 0.8, x: 4, duration: 0.12, yoyo: true, repeat: 9, ease: "sine.inOut" }, 1.2);
+      tl.to(["#g", "#main", tag, sub, "#frame"], { opacity: 0, duration: 0.22, ease: "power2.in" }, 3.55);
+      window.__timelines["slipper"] = tl;
+    </script>
+  </body>
+</html>

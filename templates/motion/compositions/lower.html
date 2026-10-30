@@ -1,0 +1,71 @@
+<!-- Lower third địa danh (Edit/style.md), dựa trên registry lt-color-block: khối teal trượt vào có overshoot -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"place","type":"string","label":"Địa danh","default":"Thủy điện Hòa Bình"},
+    {"id":"sub","type":"string","label":"Dòng phụ","default":""},
+    {"id":"clock","type":"string","label":"Giờ thật (nếu sub trống: ghép thành dòng phụ)","default":""},
+    {"id":"km","type":"string","label":"Cách điểm trước, vd ~5 km (nếu sub trống)","default":""},
+    {"id":"lift","type":"number","label":"Khoảng cách mép dưới (px). 150 = bản cũ, 190 = nâng khỏi vùng phụ đề","default":150},
+    {"id":"hold","type":"number","label":"Giây bắt đầu thoát (mặc định 3.55; file dài 4 s)","default":3.55},
+    {"id":"burst","type":"string","label":"Nhãn đỏ nổ (vd ĐẾN NƠI!)","default":""}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --teal: #12b5a6; --ink: #141414; --white: #ffffff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #l-box { position: absolute; left: 200px; bottom: 150px; display: flex; flex-direction: column; align-items: flex-start; }
+      #l-block { display: flex; align-items: center; gap: 18px; background: var(--teal); color: var(--white); padding: 16px 34px 18px 22px; border: 5px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); }
+      #l-pin { width: 46px; height: 58px; flex: none; }
+      #l-place { font-weight: 800; font-size: 54px; line-height: 1.1; white-space: nowrap; }
+      #l-burst { position: absolute; right: -10px; top: -62px; background: #e5342b; color: #fff; font-weight: 800; font-size: 34px; border: 5px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 0 16px 2px; white-space: nowrap; transform: rotate(4deg); }
+      #l-block { position: relative; }
+      #l-sub { margin: 10px 0 0 6px; background: var(--sun); color: var(--ink); font-weight: 700; font-size: 30px; padding: 4px 16px; border: 4px solid var(--ink); white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="lower" data-width="1920" data-height="1080" data-start="0" data-duration="4">
+      <div id="l-clip" class="clip" data-start="0" data-duration="4" data-track-index="0" data-track-kind="graphics">
+        <div id="l-box">
+          <div id="l-block">
+            <svg id="l-pin" viewBox="0 0 46 58"><path d="M23 2C11.4 2 3 10.6 3 21.6 3 36 23 56 23 56s20-20 20-34.4C43 10.6 34.6 2 23 2z" fill="#ffd23f" stroke="#141414" stroke-width="4"/><circle cx="23" cy="21" r="7" fill="#141414"/></svg>
+            <div id="l-place" data-var-text="place">Thủy điện Hòa Bình</div>
+            <div id="l-burst"></div>
+          </div>
+          <div id="l-sub" data-var-text="sub"></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      if (v.place) document.getElementById("l-place").textContent = v.place;
+      var subText = v.sub || [v.clock, v.km ? "cách ~" + String(v.km).replace(/^~/, "").replace(/\s*km$/i, "") + " km" : ""].filter(Boolean).join(" · ");
+      if (subText) document.getElementById("l-sub").textContent = subText;
+      else document.getElementById("l-sub").style.display = "none";
+      if (v.lift !== undefined && v.lift !== "" && isFinite(Number(v.lift))) document.getElementById("l-box").style.bottom = Number(v.lift) + "px";
+      var burstEl = document.getElementById("l-burst"); if (v.burst) burstEl.textContent = v.burst; else burstEl.style.display = "none";
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set("#l-block", { x: -90, opacity: 0 });
+      gsap.set("#l-pin", { y: -40, opacity: 0 });
+      gsap.set("#l-place", { y: 22, opacity: 0 });
+      gsap.set("#l-sub", { x: -40, opacity: 0 });
+      tl.to("#l-block", { x: 0, opacity: 1, duration: 0.4, ease: "back.out(1.4)" }, 0.05);
+      tl.to("#l-pin", { y: 0, opacity: 1, duration: 0.35, ease: "bounce.out" }, 0.25);
+      tl.to("#l-place", { y: 0, opacity: 1, duration: 0.38, ease: "power3.out" }, 0.25);
+      tl.to("#l-sub", { x: 0, opacity: 1, duration: 0.35, ease: "back.out(1.6)" }, 0.45);
+      if (v.burst) { gsap.set("#l-burst", { opacity: 0, scale: 1.8 }); tl.to("#l-burst", { opacity: 1, scale: 1, duration: 0.2, ease: "power3.out" }, 0.75); }
+      tl.to("#l-box", { x: -70, opacity: 0, duration: 0.35, ease: "power2.in" }, (Number(v.hold) > 0 ? Math.min(3.6, Number(v.hold)) : 3.55));
+      window.__timelines["lower"] = tl;
+    </script>
+  </body>
+</html>

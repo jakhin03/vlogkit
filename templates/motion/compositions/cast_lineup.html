@@ -1,0 +1,66 @@
+<!-- CAST LINEUP (v5.5): "TEAM KTGP · ĐỘI HÌNH ĐÃ SẴN SÀNG" 6 thẻ mini nằm dải dưới, tiêu đề phía trên. 3.4 s. -->
+<!doctype html>
+<html lang="vi" data-composition-variables='[
+  {"id":"title","type":"string","label":"Tiêu đề","default":"TEAM KTGP"},
+  {"id":"sub","type":"string","label":"Phụ đề","default":"ĐỘI HÌNH ĐÃ SẴN SÀNG"},
+  {"id":"cards","type":"string","label":"JSON [[tên, ovr, vị trí],...]","default":"[[\"DŨNG LỜ ĐỜ\",\"85\",\"TIÊN PHONG\"],[\"HẬU VUI VẺ\",\"88\",\"CÁ KÌNH\"],[\"THÀNH PÊ ĐÊ\",\"90\",\"TIỀN VỆ\"],[\"ANH THÀNH VD10\",\"91\",\"TÀI XẾ\"],[\"KHÁNH CHIÊN GIA\",\"93\",\"KIẾN TRÚC SƯ\"],[\"ANH QUÂN NỜ HÁT\",\"99\",\"QUÂN SƯ\"]]"},
+  {"id":"hold","type":"number","label":"Giây thoát","default":3.1}
+]'>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      :root { --sun: #ffd23f; --teal: #12b5a6; --red: #e5342b; --ink: #141414; --paper: #fff8ef; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #lu-top { position: absolute; left: 0; right: 0; top: 40px; text-align: center; }
+      #lu-t { display: inline-block; font-weight: 900; font-size: 120px; line-height: 1; color: var(--sun); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; text-shadow: 9px 9px 0 var(--ink); }
+      #lu-s { display: block; width: max-content; margin: 14px auto 0; font-weight: 900; font-size: 46px; background: var(--red); color: #fff; border: 6px solid var(--ink); box-shadow: 7px 7px 0 var(--ink); padding: 6px 28px; transform: rotate(-1.5deg); }
+      #lu-row { position: absolute; left: 40px; right: 40px; top: 730px; display: flex; gap: 22px; justify-content: center; }
+      .lu-c { width: 330px; height: 290px; border: 6px solid var(--ink); border-radius: 22px; box-shadow: 9px 9px 0 var(--ink); background: linear-gradient(155deg, #fff2a8, var(--sun) 40%, #f2a81d); position: relative; overflow: hidden; }
+      .lu-o { position: absolute; left: 18px; top: 10px; font-weight: 900; font-size: 92px; line-height: 1; }
+      .lu-p { position: absolute; left: 18px; top: 112px; font-weight: 900; font-size: 22px; background: var(--ink); color: var(--sun); padding: 3px 10px; }
+      .lu-n { position: absolute; left: 0; right: 0; bottom: 0; background: var(--ink); color: var(--paper); font-weight: 900; font-size: 34px; line-height: 1.05; text-align: center; padding: 14px 8px; min-height: 110px; display: flex; align-items: center; justify-content: center; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="cast_lineup" data-width="1920" data-height="1080" data-start="0" data-duration="3.4" data-layout-allow-overflow>
+      <div id="lu-clip" class="clip" data-start="0" data-duration="3.4" data-track-index="0" data-track-kind="graphics">
+        <div id="lu-top"><span id="lu-t"></span><span id="lu-s"></span></div>
+        <div id="lu-row"></div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      document.getElementById("lu-t").textContent = v.title || "";
+      document.getElementById("lu-s").textContent = v.sub || "";
+      var cards = v.cards; if (typeof cards === "string") { try { cards = JSON.parse(cards); } catch (e) { cards = []; } }
+      var row = document.getElementById("lu-row");
+      var nC = (cards || []).length || 1, gapC = nC > 5 ? 18 : 22;
+      var wC = Math.min(330, Math.floor((1840 - gapC * (nC - 1)) / nC));
+      row.style.gap = gapC + "px";
+      (cards || []).forEach(function (c) {
+        var d = document.createElement("div"); d.className = "lu-c"; d.style.width = wC + "px";
+        if (nC > 5) d.style.height = "270px";
+        d.innerHTML = '<div class="lu-o"></div><div class="lu-p"></div><div class="lu-n"></div>';
+        d.children[0].textContent = c[1]; d.children[1].textContent = c[2]; d.children[2].textContent = c[0]; if (nC > 5) d.children[2].style.fontSize = "30px";
+        row.appendChild(d);
+      });
+      var hold = Number(v.hold) || 3.1;
+      var tl = gsap.timeline({ paused: true });
+      gsap.set("#lu-t", { scale: 2.4, opacity: 0 });
+      gsap.set("#lu-s", { opacity: 0, y: 40 });
+      gsap.set(".lu-c", { y: 500, rotation: 8 });
+      tl.to("#lu-t", { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 0);
+      tl.to(".lu-c", { y: 0, rotation: 0, duration: 0.35, ease: "back.out(1.7)", stagger: 0.12 }, 0.12);
+      tl.to("#lu-s", { opacity: 1, y: 0, duration: 0.25, ease: "back.out(2)" }, 0.8);
+      tl.to(".lu-c", { y: -12, duration: 0.18, yoyo: true, repeat: 1, stagger: 0.07, ease: "power1.out" }, 1.2);
+      tl.to(["#lu-top", "#lu-row"], { opacity: 0, duration: 0.25 }, hold);
+      window.__timelines["cast_lineup"] = tl;
+    </script>
+  </body>
+</html>

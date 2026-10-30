@@ -1,0 +1,107 @@
+<!-- MASK (v5 B3): icon khẩu trang (SVG, thay cho emoji 😷) + bụi + chữ "NỞ PHỔI" nảy từng chữ. 2.8 s.
+     Phối hợp với kinetic.html ("BỤI QUÁ") ở nhịp trước. -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"text","type":"string","label":"Chữ","default":"NỞ PHỔI"},
+    {"id":"sub","type":"string","label":"Dòng phụ","default":""},
+    {"id":"x","type":"number","label":"Tâm icon x","default":560},
+    {"id":"y","type":"number","label":"Tâm icon y","default":520},
+    {"id":"size","type":"number","label":"Cỡ icon (px)","default":300},
+    {"id":"text_pos","type":"enum","label":"Chữ ở","default":"right","options":[{"value":"right","label":"Bên phải icon"},{"value":"bottom","label":"Dưới đáy khung"}]},
+    {"id":"hold","type":"number","label":"Giây bắt đầu thoát","default":2.55}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --red: #e5342b; --ink: #141414; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #ic { position: absolute; transform-origin: 50% 60%; }
+      #ic svg { width: 100%; height: 100%; overflow: visible; }
+      .puff { position: absolute; border-radius: 50%; background: #c9a77c; border: 6px solid var(--ink); opacity: 0; }
+      #txt { position: absolute; display: flex; font-weight: 900; line-height: 1; color: #fff; -webkit-text-stroke: 20px var(--ink); paint-order: stroke fill; text-shadow: 0 9px 0 var(--ink); white-space: pre; }
+      #txt span { display: inline-block; transform-origin: 50% 80%; }
+      #sub { position: absolute; background: var(--ink); color: #fff; font-weight: 700; font-size: 36px; padding: 6px 20px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="mask" data-width="1920" data-height="1080" data-start="0" data-duration="2.8" data-layout-allow-overflow>
+      <div id="m-clip" class="clip" data-start="0" data-duration="2.8" data-track-index="0" data-track-kind="graphics">
+        <div id="ic">
+          <svg viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="86" fill="#ffd23f" stroke="#141414" stroke-width="9"/>
+            <!-- dây đeo -->
+            <path d="M24,108 Q14,112 16,128" fill="none" stroke="#141414" stroke-width="7" stroke-linecap="round"/>
+            <path d="M176,108 Q186,112 184,128" fill="none" stroke="#141414" stroke-width="7" stroke-linecap="round"/>
+            <!-- mắt nhíu -->
+            <g id="eyes">
+              <path d="M52,62 L84,72" stroke="#141414" stroke-width="8" stroke-linecap="round"/>
+              <path d="M148,62 L116,72" stroke="#141414" stroke-width="8" stroke-linecap="round"/>
+              <ellipse cx="70" cy="84" rx="9" ry="12" fill="#141414"/>
+              <ellipse cx="130" cy="84" rx="9" ry="12" fill="#141414"/>
+              <circle cx="73" cy="80" r="3.5" fill="#fff"/><circle cx="133" cy="80" r="3.5" fill="#fff"/>
+            </g>
+            <!-- khẩu trang -->
+            <path d="M36,108 Q100,92 164,108 L158,152 Q100,176 42,152 Z" fill="#e8f6fb" stroke="#141414" stroke-width="8" stroke-linejoin="round"/>
+            <path d="M50,122 Q100,110 150,122 M48,136 Q100,126 152,136 M52,149 Q100,141 148,149" fill="none" stroke="#9fdcf0" stroke-width="5" stroke-linecap="round"/>
+            <!-- mồ hôi -->
+            <path d="M168,38 Q180,56 176,64 Q171,72 164,66 Q158,56 168,38Z" fill="#8fdcf2" stroke="#141414" stroke-width="5"/>
+          </svg>
+        </div>
+        <div id="txt"></div>
+        <div id="sub"></div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      function num(a, d) { a = Number(a); return isFinite(a) ? a : d; }
+      var X = num(v.x, 560), Y = num(v.y, 520), S = num(v.size, 300), HOLD = num(v.hold, 2.55);
+      var ic = document.getElementById("ic"); ic.style.width = S + "px"; ic.style.height = S + "px"; ic.style.left = (X - S / 2) + "px"; ic.style.top = (Y - S / 2) + "px";
+      var txtEl = document.getElementById("txt"), text = v.text || "NỞ PHỔI", FS = 170;
+      txtEl.style.fontSize = FS + "px";
+      var chars = [];
+      for (var i = 0; i < text.length; i++) { var s = document.createElement("span"); s.textContent = text[i]; txtEl.appendChild(s); chars.push(s); }
+      var estW = text.length * FS * 0.6;
+      if (v.text_pos === "bottom") { txtEl.style.left = (960 - estW / 2) + "px"; txtEl.style.top = "780px"; }
+      else { txtEl.style.left = (X + S / 2 + 30) + "px"; txtEl.style.top = (Y - FS * 0.55) + "px"; }
+      var sub = document.getElementById("sub"); sub.textContent = v.sub || ""; if (!v.sub) sub.style.display = "none";
+      var sx = parseFloat(txtEl.style.left), sy = parseFloat(txtEl.style.top) + FS * 1.35; sub.style.left = sx + "px"; sub.style.top = sy + "px";
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set(ic, { scale: 0.2, rotation: -25, opacity: 0 });
+      tl.to(ic, { scale: 1.2, rotation: 8, opacity: 1, duration: 0.14, ease: "power3.out" }, 0.05);
+      tl.to(ic, { scale: 1, rotation: -3, duration: 0.2, ease: "back.out(3)" }, 0.19);
+      // thở gấp: icon phồng xẹp theo nhịp
+      tl.to(ic, { scale: 1.08, duration: 0.3, yoyo: true, repeat: 5, ease: "sine.inOut" }, 0.5);
+      tl.to("#eyes", { y: 3, duration: 0.15, yoyo: true, repeat: 9, ease: "sine.inOut" }, 0.5);
+      // bụi bay vào từ trái
+      for (var p = 0; p < 9; p++) {
+        var d = document.createElement("div"); d.className = "puff";
+        var sz = 28 + (p * 13) % 34; d.style.width = sz + "px"; d.style.height = sz + "px";
+        var y0 = Y - S * 0.45 + (p * 47) % (S * 0.9);
+        d.style.left = (X - S * 1.15) + "px"; d.style.top = y0 + "px"; document.getElementById("m-clip").appendChild(d);
+        var t = 0.1 + p * 0.17;
+        tl.fromTo(d, { x: -60, opacity: 0, scale: 0.4 }, { x: S * 0.78 + (p % 3) * 12, opacity: 1, scale: 1, duration: 0.45, ease: "power1.in" }, t);
+        tl.to(d, { opacity: 0, scale: 1.8, duration: 0.18 }, t + 0.45);
+      }
+      chars.forEach(function (c, i) {
+        gsap.set(c, { opacity: 0, scale: 0.2, y: 50, rotation: (i % 2 ? 1 : -1) * 18 });
+        tl.to(c, { opacity: 1, scale: 1.18, y: 0, rotation: 0, duration: 0.14, ease: "power3.out" }, 0.45 + i * 0.07);
+        tl.to(c, { scale: 1, duration: 0.14, ease: "back.out(3)" }, 0.59 + i * 0.07);
+        tl.to(c, { y: -10, duration: 0.2, yoyo: true, repeat: 3, ease: "sine.inOut" }, 1.1 + i * 0.05);
+      });
+      gsap.set(sub, { opacity: 0, y: 14 });
+      tl.to(sub, { opacity: 1, y: 0, duration: 0.2 }, 1.1);
+      tl.to(["#ic", txtEl, sub], { opacity: 0, scale: 0.9, duration: 0.22, ease: "power2.in" }, HOLD);
+      window.__timelines["mask"] = tl;
+    </script>
+  </body>
+</html>

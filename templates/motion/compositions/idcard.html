@@ -1,0 +1,77 @@
+<!-- Thẻ nhân viên hài: ô ảnh để trống, chức danh, mã NV, ghi chú. 3.5 s -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"name","type":"string","label":"Tên","default":"Hậu Tuất"},
+    {"id":"role","type":"string","label":"Chức danh","default":"KỸ SƯ TRƯỞNG WI-FI"},
+    {"id":"code","type":"string","label":"Mã nhân viên","default":"KTGP-0404"},
+    {"id":"note","type":"string","label":"Ghi chú","default":"Chuyên bắt sóng ở nơi không có sóng"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --teal: #12b5a6; --red: #e5342b; --ink: #141414; --paper: #fff8ef; --white: #ffffff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; color: var(--ink); }
+      #i-hang { position: absolute; left: 1180px; top: -40px; width: 700px; height: 1080px; transform-origin: 50% 0; }
+      #i-strap { position: absolute; left: 50%; top: 0; width: 40px; height: 190px; margin-left: -20px; background: var(--red); border: 5px solid var(--ink); }
+      #i-clip2 { position: absolute; left: 50%; top: 178px; width: 90px; height: 40px; margin-left: -45px; background: #bdbdbd; border: 5px solid var(--ink); border-radius: 8px; }
+      #i-card { position: absolute; left: 0; top: 214px; width: 700px; background: var(--paper); border: 6px solid var(--ink); box-shadow: 14px 14px 0 var(--ink); border-radius: 22px; overflow: hidden; }
+      #i-band { background: #0b6f66; color: var(--white); font-weight: 900; font-size: 34px; letter-spacing: 0.08em; padding: 12px 28px; display: flex; justify-content: space-between; }
+      #i-body { display: flex; gap: 26px; padding: 24px 28px 8px; }
+      #i-photo { width: 190px; height: 230px; flex: none; border: 5px dashed #8d8d8d; background: #e4e0d8; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+      #i-photo svg { width: 150px; height: 190px; }
+      #i-info { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; }
+      #i-role { font-weight: 900; font-size: 44px; line-height: 1.1; color: var(--red); }
+      #i-name { font-weight: 900; font-size: 58px; line-height: 1.1; }
+      #i-code { font-weight: 800; font-size: 28px; background: var(--ink); color: var(--sun); padding: 4px 14px; align-self: flex-start; letter-spacing: 0.06em; }
+      #i-note { margin: 10px 28px 26px; padding-right: 110px; font-weight: 700; font-size: 30px; line-height: 1.25; border-top: 4px dashed rgba(20,20,20,.3); padding-top: 12px; }
+      #i-bars { position: absolute; right: 24px; bottom: 18px; width: 90px; height: 30px; display: flex; align-items: flex-end; gap: 5px; }
+      #i-bars i { display: block; flex: 1; background: var(--teal); border: 3px solid var(--ink); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="idcard" data-width="1920" data-height="1080" data-start="0" data-duration="3.5" data-layout-allow-overflow>
+      <div id="i-clip" class="clip" data-start="0" data-duration="3.5" data-track-index="0" data-track-kind="graphics">
+        <div id="i-hang">
+          <div id="i-strap"></div><div id="i-clip2"></div>
+          <div id="i-card">
+            <div id="i-band"><span>THẺ NHÂN VIÊN</span><span>KTGP</span></div>
+            <div id="i-body">
+              <div id="i-photo"><svg viewBox="0 0 150 190" fill="none" stroke="#8d8d8d" stroke-width="6" stroke-dasharray="12 9"><circle cx="75" cy="64" r="38"/><path d="M10 190c0-50 28-80 65-80s65 30 65 80"/></svg></div>
+              <div id="i-info"><div id="i-role"></div><div id="i-name"></div><div id="i-code"></div></div>
+            </div>
+            <div id="i-note"></div>
+            <div id="i-bars"><i style="height:30%"></i><i style="height:55%"></i><i style="height:80%"></i><i style="height:100%"></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      document.getElementById("i-name").textContent = v.name || "";
+      document.getElementById("i-role").textContent = v.role || "";
+      document.getElementById("i-code").textContent = "MÃ NV: " + (v.code || "");
+      if (v.note) document.getElementById("i-note").textContent = v.note; else document.getElementById("i-note").style.display = "none";
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set("#i-hang", { y: -900, rotation: 6, opacity: 1 });
+      gsap.set("#i-bars i", { scaleY: 0, transformOrigin: "50% 100%" });
+      tl.to("#i-hang", { y: 0, duration: 0.55, ease: "bounce.out" }, 0);
+      tl.to("#i-hang", { rotation: -3, duration: 0.5, ease: "sine.inOut" }, 0.5);
+      tl.to("#i-hang", { rotation: 2, duration: 0.6, ease: "sine.inOut" }, 1.0);
+      tl.to("#i-hang", { rotation: -1, duration: 0.7, ease: "sine.inOut" }, 1.6);
+      tl.to("#i-bars i", { scaleY: 1, duration: 0.25, stagger: 0.12, ease: "back.out(2)" }, 0.9);
+      tl.to("#i-hang", { y: -900, rotation: 4, duration: 0.3, ease: "power2.in" }, 3.15);
+      window.__timelines["idcard"] = tl;
+    </script>
+  </body>
+</html>

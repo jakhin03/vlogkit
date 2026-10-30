@@ -1,0 +1,66 @@
+<!-- Thẻ đếm running gag (Edit/style.md): "PHÁT BIỂU CẢM NGHĨ #n" (teal) / "KIẾP NẠN #n" (đỏ), góc trên trái -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"label","type":"string","label":"Nhãn","default":"PHÁT BIỂU CẢM NGHĨ"},
+    {"id":"n","type":"string","label":"Số","default":"1"},
+    {"id":"sub","type":"string","label":"Dòng phụ","default":""},
+    {"id":"kind","type":"enum","label":"Loại","default":"teal","options":[{"value":"teal","label":"Cảm nghĩ"},{"value":"red","label":"Kiếp nạn"}]}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --teal: #12b5a6; --red: #e5342b; --ink: #141414; --white: #ffffff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #t-box { position: absolute; left: 200px; top: 120px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+      #t-row { display: flex; align-items: stretch; border: 5px solid var(--ink); box-shadow: 9px 9px 0 var(--ink); }
+      #t-label { background: var(--teal); color: var(--white); font-weight: 800; font-size: 40px; letter-spacing: 0.04em; padding: 12px 24px; white-space: nowrap; }
+      #t-box.red #t-label { background: var(--red); }
+      #t-num { background: var(--sun); color: var(--ink); font-weight: 900; font-size: 52px; line-height: 1; padding: 6px 22px 0; display: flex; align-items: center; overflow: hidden; }
+      #t-num-in { display: inline-block; }
+      #t-sub { background: var(--ink); color: var(--white); font-weight: 700; font-size: 30px; padding: 6px 16px; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="tag" data-width="1920" data-height="1080" data-start="0" data-duration="3">
+      <div id="t-clip" class="clip" data-start="0" data-duration="3" data-track-index="0" data-track-kind="graphics">
+        <div id="t-box">
+          <div id="t-row">
+            <div id="t-label" data-var-text="label">PHÁT BIỂU CẢM NGHĨ</div>
+            <div id="t-num"><span id="t-num-in">#1</span></div>
+          </div>
+          <div id="t-sub" data-var-text="sub"></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      if (v.kind === "red") document.getElementById("t-box").classList.add("red");
+      if (v.label) document.getElementById("t-label").textContent = v.label;
+      document.getElementById("t-num-in").textContent = "#" + (v.n || "1");
+      if (v.sub) document.getElementById("t-sub").textContent = v.sub;
+      else document.getElementById("t-sub").style.display = "none";
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set("#t-row", { x: -60, opacity: 0, transformOrigin: "0 50%" });
+      gsap.set("#t-num-in", { y: 70, opacity: 0, filter: "blur(6px)" });
+      gsap.set("#t-sub", { y: -14, opacity: 0 });
+      // Thẻ trượt vào có overshoot, số bật lên sau (kiểu number-pop-in)
+      tl.to("#t-row", { x: 0, opacity: 1, duration: 0.4, ease: "back.out(1.6)" }, 0);
+      tl.to("#t-num-in", { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.32, ease: "back.out(2.2)" }, 0.28);
+      tl.fromTo("#t-num", { scale: 1 }, { scale: 1.18, duration: 0.1, yoyo: true, repeat: 1, ease: "power1.out" }, 0.55);
+      tl.to("#t-sub", { y: 0, opacity: 1, duration: 0.3, ease: "power2.out" }, 0.5);
+      tl.to("#t-box", { x: -50, opacity: 0, duration: 0.3, ease: "power2.in" }, 2.66);
+      window.__timelines["tag"] = tl;
+    </script>
+  </body>
+</html>

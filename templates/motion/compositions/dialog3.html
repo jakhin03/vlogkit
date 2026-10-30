@@ -1,0 +1,74 @@
+<!-- DIALOG3 (v5 B2): chú thích hội thoại nhiều nhịp (mặc định 3), mỗi nhịp thay nhịp trước ở giây `at`.
+     Nhịp có "qm": true thì hiện "???" bật lên cạnh bong bóng. File 10 s, `end` = giây bắt đầu thoát. -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"lines","type":"string","label":"JSON mảng [{who,text,at,bg,qm}] tối đa 5. bg: sun|teal|orange|red|ink","default":"[{\"who\":\"Anh Thành VD10\",\"text\":\"Kể chuyện người yêu…\",\"at\":0.1,\"bg\":\"sun\"},{\"who\":\"Cả xe\",\"text\":\"Ủa? Nghe bảo chia tay rồi mà?\",\"at\":2.3,\"bg\":\"teal\"},{\"who\":\"Anh Thành VD10\",\"text\":\"Chia tay… nhưng quay lại rồi\",\"at\":4.8,\"bg\":\"sun\",\"qm\":true}]"},
+    {"id":"pos","type":"enum","label":"Vị trí","default":"bottom","options":[{"value":"top","label":"Trên"},{"value":"center","label":"Giữa"},{"value":"bottom","label":"Dưới"}]},
+    {"id":"end","type":"number","label":"Giây bắt đầu thoát","default":8.2}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      :root { --sun: #ffd23f; --orange: #ff7a1a; --teal: #12b5a6; --red: #e5342b; --ink: #141414; --white: #fff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #stack { position: absolute; left: 0; width: 1920px; height: 300px; }
+      #stack.top { top: 110px; } #stack.center { top: 390px; } #stack.bottom { top: 640px; }
+      .b { position: absolute; left: 0; right: 0; top: 40px; display: flex; flex-direction: column; align-items: center; }
+      .who { background: var(--ink); color: var(--sun); font-weight: 800; font-size: 32px; padding: 4px 22px 6px; margin-bottom: -6px; position: relative; z-index: 2; transform: rotate(-3deg); }
+      .card { position: relative; border: 6px solid var(--ink); box-shadow: 12px 12px 0 var(--ink); background: var(--sun); color: var(--ink); padding: 18px 44px 22px; font-weight: 900; font-size: 66px; line-height: 1.12; text-align: center; max-width: 1500px; transform-origin: 50% 70%; }
+      .card.teal { background: var(--teal); color: #fff; } .card.orange { background: var(--orange); color: #fff; } .card.red { background: var(--red); color: #fff; } .card.ink { background: var(--ink); color: var(--sun); border-color: var(--sun); box-shadow: 12px 12px 0 var(--sun); }
+      .qm { position: absolute; right: -130px; top: -215px; font-weight: 900; font-size: 190px; color: var(--red); -webkit-text-stroke: 20px var(--ink); paint-order: stroke fill; text-shadow: 0 9px 0 var(--ink); white-space: nowrap; transform-origin: 50% 70%; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="dialog3" data-width="1920" data-height="1080" data-start="0" data-duration="10" data-layout-allow-overflow>
+      <div id="d-clip" class="clip" data-start="0" data-duration="10" data-track-index="0" data-track-kind="graphics">
+        <div id="stack" class="bottom"></div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      function num(a, d) { a = Number(a); return isFinite(a) ? a : d; }
+      function arr(a, d) { if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { a = null; } } return Array.isArray(a) ? a : d; }
+      var LINES = arr(v.lines, [{ who: "Anh Thành VD10", text: "Kể chuyện người yêu…", at: 0.1, bg: "sun" }, { who: "Cả xe", text: "Ủa? Nghe bảo chia tay rồi mà?", at: 2.3, bg: "teal" }, { who: "Anh Thành VD10", text: "Chia tay… nhưng quay lại rồi", at: 4.8, bg: "sun", qm: true }]).slice(0, 5);
+      var END = num(v.end, 8.2);
+      var stack = document.getElementById("stack"); stack.className = v.pos === "top" ? "top" : v.pos === "center" ? "center" : "bottom";
+      var tl = gsap.timeline({ paused: true });
+      LINES.forEach(function (L, i) {
+        var at = num(L.at, i * 2.2), nextAt = i + 1 < LINES.length ? num(LINES[i + 1].at, (i + 1) * 2.2) : END;
+        var b = document.createElement("div"); b.className = "b";
+        var h = (L.who ? '<div class="who"></div>' : '') + '<div class="card ' + (L.bg && L.bg !== "sun" ? L.bg : "") + '"><span class="tx"></span>' + (L.qm ? '<div class="qm">???</div>' : '') + '</div>';
+        b.innerHTML = h; if (L.who) b.querySelector(".who").textContent = L.who; b.querySelector(".tx").textContent = L.text || "";
+        stack.appendChild(b);
+        var card = b.querySelector(".card");
+        gsap.set(b, { opacity: 0 });
+        gsap.set(card, { scale: 0.6, rotation: -3 });
+        tl.set(b, { opacity: 1 }, at);
+        tl.fromTo(card, { scale: 0.6, rotation: -4 }, { scale: 1.06, rotation: -2, duration: 0.1, ease: "power2.out" }, at);
+        tl.to(card, { scale: 1, duration: 0.1 }, at + 0.1);
+        tl.to(card, { rotation: -1, y: -4, duration: Math.max(0.6, nextAt - at - 0.4), ease: "sine.inOut" }, at + 0.2);
+        if (L.who) tl.fromTo(b.querySelector(".who"), { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.15 }, at);
+        if (L.qm) {
+          var q = b.querySelector(".qm");
+          gsap.set(q, { opacity: 0, scale: 0.2, rotation: -25 });
+          tl.to(q, { opacity: 1, scale: 1.25, rotation: 10, duration: 0.14, ease: "power3.out" }, at + 0.45);
+          tl.to(q, { scale: 1, duration: 0.18, ease: "back.out(3)" }, at + 0.59);
+          tl.to(q, { rotation: 4, duration: 0.25, yoyo: true, repeat: 7, ease: "sine.inOut" }, at + 0.8);
+        }
+        // thoát khi nhịp sau vào (nhanh), nhịp cuối thoát ở END
+        tl.to(b, { opacity: 0, y: 14, duration: 0.14, ease: "power2.in" }, nextAt - 0.06 + (i + 1 < LINES.length ? 0 : 0));
+        tl.set(b, { opacity: 0 }, nextAt + 0.1);
+      });
+      window.__timelines["dialog3"] = tl;
+    </script>
+  </body>
+</html>

@@ -59,10 +59,12 @@ le\`, import vào DaVinci Resolve/Final Cut |
 ```
 install.ps1 / install.cmd     bộ cài
 bin/vlog.ps1, vlog.cmd        CLI
-scripts/                      transcribe.py, sfx.py
+scripts/                      transcribe.py, sfx.py, render_edl.py, qa_cut.py, export_edl.py...
 requirements/                 phiên bản Python đã kiểm chứng (torch cài riêng theo CPU/CUDA)
 wheels/                       kenlm build sẵn (cp311 win_amd64)
 templates/project/CLAUDE.md   template project
+templates/motion/             thư viện composition HyperFrames dùng lại (meme, callout, bản đồ hành trình,
+                              thẻ cầu thủ, kinetic...); `vlog new` tự chép vào project motion. Xem README.md trong đó
 plugin/                       plugin Claude Code: skills/ (6 role) + agents/ (5 subagent)
 .claude-plugin/marketplace.json
 --- tạo khi cài, không đưa vào git ---

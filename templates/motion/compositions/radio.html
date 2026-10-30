@@ -1,0 +1,84 @@
+<!-- Khung "radio / podcast" cho cảnh nói chuyện trong xe (Edit/car_design.md): thẻ ON AIR + tên chương trình + sóng âm giả chạy ở đáy -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"show","type":"string","label":"Tên chương trình","default":"BẢN TIN GIAO BAN FM"},
+    {"id":"sub","type":"string","label":"Dòng phụ","default":"Số 1 · phát trực tiếp từ ghế sau"},
+    {"id":"live","type":"string","label":"Nhãn đỏ","default":"TRỰC TIẾP"},
+    {"id":"wave","type":"enum","label":"Sóng âm ở đáy","default":"on","options":[{"value":"on","label":"Bật"},{"value":"off","label":"Tắt"}]},
+    {"id":"pos_wave","type":"enum","label":"Vị trí sóng âm","default":"bl","options":[{"value":"bl","label":"Trái-dưới"},{"value":"tr","label":"Phải-trên (dưới nhãn đỏ)"}]}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --orange: #ff7a1a; --teal: #12b5a6; --red: #e5342b; --ink: #141414; --white: #ffffff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #frame { position: absolute; inset: 28px; border: 8px solid var(--sun); box-shadow: 0 0 0 4px var(--ink) inset, 0 0 0 4px var(--ink); border-radius: 6px; }
+      #badge { position: absolute; left: 64px; top: 64px; display: flex; flex-direction: column; gap: 0; transform-origin: 0 0; }
+      #show { background: var(--ink); color: var(--sun); font-weight: 900; font-size: 50px; letter-spacing: 1px; padding: 12px 30px 12px; border: 5px solid var(--sun); box-shadow: 10px 10px 0 var(--ink); }
+      #sub { align-self: flex-start; background: var(--sun); color: var(--ink); font-weight: 800; font-size: 28px; padding: 6px 22px; margin-left: 22px; border: 5px solid var(--ink); border-top: 0; }
+      #live { position: absolute; right: 64px; top: 64px; display: flex; align-items: center; gap: 14px; background: var(--red); color: var(--white); font-weight: 900; font-size: 38px; padding: 10px 28px 10px 22px; border: 5px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); transform: rotate(2deg); }
+      #dot { width: 24px; height: 24px; border-radius: 50%; background: var(--white); }
+      #bars { position: absolute; left: 64px; bottom: 56px; width: 420px; height: 90px; display: flex; align-items: flex-end; gap: 7px; padding: 12px 18px; background: rgba(20,20,20,0.82); border: 5px solid var(--sun); border-radius: 10px; }
+      .bar { flex: 1; background: var(--sun); border-radius: 3px; height: 100%; transform-origin: 50% 100%; }
+      .bar:nth-child(3n) { background: var(--orange); }
+      .bar:nth-child(5n) { background: var(--teal); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="radio" data-width="1920" data-height="1080" data-start="0" data-duration="8" data-layout-allow-overflow>
+      <div id="r-clip" class="clip" data-start="0" data-duration="8" data-track-index="0" data-track-kind="graphics">
+        <div id="frame"></div>
+        <div id="badge"><div id="show" data-var-text="show">BẢN TIN GIAO BAN FM</div><div id="sub" data-var-text="sub">Số 1 · phát trực tiếp từ ghế sau</div></div>
+        <div id="live"><div id="dot"></div><span id="live-t" data-var-text="live">TRỰC TIẾP</span></div>
+        <div id="bars"></div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      if (v.show) document.getElementById("show").textContent = v.show;
+      if (v.sub) document.getElementById("sub").textContent = v.sub; else document.getElementById("sub").style.display = "none";
+      if (v.live) document.getElementById("live-t").textContent = v.live; else document.getElementById("live").style.display = "none";
+      var dur = 8; // cố định 8 s; cắt ngắn bằng "duration" của overlay trong EDL
+
+      var bars = document.getElementById("bars");
+      var N = 24;
+      if (v.wave === "off") bars.style.display = "none";
+      if (v.pos_wave === "tr") { bars.style.left = "auto"; bars.style.right = "64px"; bars.style.bottom = "auto"; bars.style.top = "170px"; bars.style.width = "300px"; bars.style.height = "70px"; }
+      for (var i = 0; i < N; i++) { var b = document.createElement("div"); b.className = "bar"; bars.appendChild(b); }
+
+      var tl = gsap.timeline({ paused: true });
+      // deterministic pseudo-random heights (no Math.random)
+      var bs = document.querySelectorAll(".bar");
+      for (var k = 0; k < bs.length; k++) {
+        var t = 0.35;
+        for (var s = 0; s < Math.ceil(dur / 0.22); s++) {
+          var h = 0.15 + 0.85 * Math.abs(Math.sin(k * 1.7 + s * 2.3) * Math.cos(k * 0.6 + s * 1.1));
+          tl.to(bs[k], { scaleY: h, duration: 0.22, ease: "sine.inOut" }, s * 0.22);
+        }
+      }
+      gsap.set("#badge", { x: -700, opacity: 0 });
+      gsap.set("#live", { y: -160, opacity: 0 });
+      gsap.set("#frame", { opacity: 0 });
+      tl.to("#frame", { opacity: 1, duration: 0.3 }, 0);
+      tl.to("#badge", { x: 0, opacity: 1, duration: 0.45, ease: "back.out(1.5)" }, 0.1);
+      tl.to("#live", { y: 0, opacity: 1, duration: 0.4, ease: "back.out(2)" }, 0.3);
+      // ON AIR chớp
+      for (var c = 0; c < Math.floor(dur / 1.0); c++) {
+        tl.to("#dot", { opacity: 0.15, duration: 0.25 }, 0.8 + c);
+        tl.to("#dot", { opacity: 1, duration: 0.25 }, 1.05 + c);
+      }
+      tl.to("#r-clip", { opacity: 0, duration: 0.25 }, dur - 0.25);
+      window.__timelines["radio"] = tl;
+    </script>
+  </body>
+</html>

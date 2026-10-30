@@ -1,0 +1,86 @@
+<!-- Thẻ điểm danh "VẮNG MẶT": các ô avatar xám nét đứt có dấu "?" + nhãn + dòng phụ hài. 3.5 s -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"names","type":"string","label":"Tên người vắng (ngăn cách bằng · hoặc ,)","default":"NamVD10 · FusNV32"},
+    {"id":"title","type":"string","label":"Tiêu đề","default":"VẮNG MẶT"},
+    {"id":"sub","type":"string","label":"Dòng phụ","default":"Ghế trống nhưng deadline thì không"},
+    {"id":"pos","type":"enum","label":"Vị trí","default":"center","options":[{"value":"top","label":"Trên"},{"value":"center","label":"Giữa"},{"value":"bottom","label":"Dưới"}]}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --sun: #ffd23f; --red: #e5342b; --ink: #141414; --paper: #fff8ef; --white: #ffffff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; color: var(--ink); }
+      #a-wrap { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+      #a-wrap.top { top: 90px; } #a-wrap.center { top: 50%; margin-top: -230px; } #a-wrap.bottom { bottom: 90px; }
+      #a-card { position: relative; background: var(--paper); border: 6px solid var(--ink); box-shadow: 14px 14px 0 var(--ink); padding: 26px 50px 30px; display: flex; flex-direction: column; align-items: center; gap: 14px; transform-origin: 50% 60%; }
+      #a-title { background: var(--red); color: var(--white); font-weight: 900; font-size: 54px; letter-spacing: 0.04em; padding: 6px 28px 10px; border: 5px solid var(--ink); white-space: nowrap; }
+      #a-seats { display: flex; gap: 40px; padding-top: 6px; }
+      .a-seat { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+      .a-av { position: relative; width: 190px; height: 190px; border: 6px dashed #8d8d8d; background: #e4e0d8; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+      .a-av svg { width: 150px; height: 170px; }
+      .a-q { position: absolute; left: 0; right: 0; top: 18px; text-align: center; font-weight: 900; font-size: 84px; color: var(--red); line-height: 1; text-shadow: 3px 3px 0 var(--ink); }
+      .a-name { font-weight: 900; font-size: 38px; color: var(--ink); white-space: nowrap; }
+      #a-sub { font-weight: 700; font-size: 32px; background: var(--ink); color: var(--sun); padding: 6px 20px; white-space: nowrap; }
+      #a-stamp { position: absolute; right: -40px; top: -34px; transform: rotate(14deg); border: 6px double var(--red); color: var(--red); font-weight: 900; font-size: 36px; padding: 2px 14px; background: rgba(255,248,239,.9); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="absent" data-width="1920" data-height="1080" data-start="0" data-duration="3.5" data-layout-allow-overflow>
+      <div id="a-clip" class="clip" data-start="0" data-duration="3.5" data-track-index="0" data-track-kind="graphics">
+        <div id="a-wrap" class="center">
+          <div id="a-card">
+            <div id="a-title"></div>
+            <div id="a-seats"></div>
+            <div id="a-sub"></div>
+            <div id="a-stamp">0/2</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      document.getElementById("a-wrap").className = v.pos || "center";
+      var names = String(v.names || "NamVD10 · FusNV32").split(/\s*[·,;]\s*/).filter(Boolean);
+      var head = (v.title || "VẮNG MẶT");
+      document.getElementById("a-title").textContent = head + ": " + names.join(" · ");
+      if (v.sub) document.getElementById("a-sub").textContent = v.sub; else document.getElementById("a-sub").style.display = "none";
+      document.getElementById("a-stamp").textContent = "0/" + names.length;
+      var seats = document.getElementById("a-seats");
+      var SIL = '<svg viewBox="0 0 150 170" fill="none" stroke="#8d8d8d" stroke-width="6" stroke-dasharray="12 9"><circle cx="75" cy="58" r="34"/><path d="M12 170c0-44 26-72 63-72s63 28 63 72"/></svg>';
+      names.forEach(function (n, i) {
+        var s = document.createElement("div"); s.className = "a-seat"; s.id = "a-seat-" + i;
+        s.innerHTML = '<div class="a-av">' + SIL + '<div class="a-q" id="a-q-' + i + '">?</div></div><div class="a-name"></div>';
+        s.querySelector(".a-name").textContent = n;
+        seats.appendChild(s);
+      });
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set("#a-card", { scale: 0.6, rotation: -4, opacity: 0 });
+      gsap.set(".a-seat", { y: 40, opacity: 0 });
+      gsap.set("#a-sub", { opacity: 0, y: 12 });
+      gsap.set("#a-stamp", { opacity: 0, scale: 2.2 });
+      tl.to("#a-card", { scale: 1.04, opacity: 1, rotation: -1.5, duration: 0.3, ease: "power2.out" }, 0);
+      tl.to("#a-card", { scale: 1, duration: 0.12, ease: "power1.inOut" }, 0.3);
+      names.forEach(function (n, i) {
+        tl.to("#a-seat-" + i, { y: 0, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 0.4 + i * 0.2);
+        tl.to("#a-q-" + i, { rotation: 10, y: -4, duration: 0.3, yoyo: true, repeat: 5, ease: "sine.inOut" }, 0.9 + i * 0.15);
+      });
+      tl.to("#a-sub", { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 1.3);
+      tl.to("#a-stamp", { opacity: 1, scale: 1, duration: 0.14, ease: "power3.in" }, 1.7);
+      tl.to("#a-card", { x: 6, duration: 0.05, yoyo: true, repeat: 3 }, 1.84);
+      tl.to("#a-card", { scale: 0.9, opacity: 0, duration: 0.2, ease: "power2.in" }, 3.28);
+      window.__timelines["absent"] = tl;
+    </script>
+  </body>
+</html>

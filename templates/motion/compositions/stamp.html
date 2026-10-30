@@ -1,0 +1,56 @@
+<!-- Con dấu đỏ "YÊU CẦU GIẢI TRÌNH" (Edit/style.md): đóng xuống 0.12 s, rung nhẹ -->
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"text","type":"string","label":"Chữ trên dấu","default":"YÊU CẦU GIẢI TRÌNH"},
+    {"id":"sub","type":"string","label":"Dòng nhỏ","default":"PHÒNG HÀNH CHÍNH · ĐOÀN HÒA BÌNH"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 900; src: url("assets/fonts/BeVietnamPro-Black.ttf"); }
+      @font-face { font-family: "Be Vietnam Pro"; font-weight: 700; src: url("assets/fonts/BeVietnamPro-Bold.ttf"); }
+      :root { --red: #e5342b; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: "Be Vietnam Pro", sans-serif; }
+      #s-pos { position: absolute; right: 260px; top: 300px; }
+      #s-stamp { color: var(--red); border: 10px solid var(--red); border-radius: 14px; padding: 10px; transform-origin: 50% 50%; }
+      #s-inner { border: 4px solid var(--red); border-radius: 6px; padding: 18px 40px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+      #s-text { font-weight: 900; font-size: 84px; line-height: 1.05; letter-spacing: 0.03em; white-space: nowrap; }
+      #s-sub { font-weight: 700; font-size: 30px; letter-spacing: 0.18em; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="stamp" data-width="1920" data-height="1080" data-start="0" data-duration="2.2">
+      <div id="s-clip" class="clip" data-start="0" data-duration="2.2" data-track-index="0" data-track-kind="graphics">
+        <div id="s-pos">
+          <div id="s-stamp">
+            <div id="s-inner">
+              <div id="s-text" data-var-text="text">YÊU CẦU GIẢI TRÌNH</div>
+              <div id="s-sub" data-var-text="sub">PHÒNG HÀNH CHÍNH · ĐOÀN HÒA BÌNH</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      var v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      if (v.text) document.getElementById("s-text").textContent = v.text;
+      if (v.sub !== undefined) document.getElementById("s-sub").textContent = v.sub;
+
+      var tl = gsap.timeline({ paused: true });
+      gsap.set("#s-stamp", { scale: 2.2, rotation: -20, opacity: 0 });
+      // Đóng dấu: rơi nhanh xuống, chạm thì nảy và rung vài khung
+      tl.to("#s-stamp", { scale: 1, rotation: -12, opacity: 0.92, duration: 0.12, ease: "power3.in" }, 0.05);
+      tl.to("#s-pos", { x: 6, y: -4, duration: 0.04, yoyo: true, repeat: 3, ease: "none" }, 0.17);
+      tl.to("#s-stamp", { scale: 1.03, duration: 0.08, yoyo: true, repeat: 1, ease: "power1.out" }, 0.17);
+      tl.to("#s-stamp", { opacity: 0, duration: 0.2, ease: "power1.in" }, 1.95);
+      window.__timelines["stamp"] = tl;
+    </script>
+  </body>
+</html>
